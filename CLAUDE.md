@@ -65,6 +65,13 @@ them, the documents in `docs/` win and this file should be corrected.
   RESTRICTIVE backstop; every new function needs an entry in the catalog test's reviewed grant
   list and in `role-policy.ts` if an app role may call it. Otherwise `pnpm test:db` fails. Caches
   and background jobs must use `infrastructure/tenancy/tenant-boundaries.ts`.
+- **Menu schema (Phase 4 M4.2, migration 0008).** Every menu key and foreign key includes
+  `tenant_id`. The runtime has no DELETE or TRUNCATE on any table, and UPDATE only on listed
+  columns; every grant change must update `role-policy.ts`. Nobody may TRUNCATE menu tables.
+  `item_allergen_history` and `menu_activity` are append-only, and history is written only by
+  the allergen trigger. A new append-only table or integrity trigger must be added to the
+  catalog test's `APPEND_ONLY_TABLES` or `REQUIRED_TRIGGERS`. See
+  `docs/architecture/phase-4-plan.md` §10c.
 - **Login and sessions (D-030, D-032, D-034, D-038).** Standard OIDC via `openid-client` in
   `apps/web/src/auth/`; no identity-provider-specific code (ZITADEL specifics are configuration).
   After the code flow, the BFF sends the ID token and the access token once to the API's

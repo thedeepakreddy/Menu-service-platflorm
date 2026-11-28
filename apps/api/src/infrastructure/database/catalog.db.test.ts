@@ -38,6 +38,49 @@ const FUNCTION_GRANTEES: Record<string, string[]> = {
   owns_active_tenant: [],
   lock_owner_account: [],
   operator_audit_immutable: [],
+  // Menu-domain trigger functions (0008, M4.2): SECURITY INVOKER, run only as triggers.
+  menu_amount_precision: [],
+  menu_currency_lock: [],
+  item_allergen_confirm: [],
+  item_allergen_record_history: [],
+  item_allergen_history_guard: [],
+  menu_record_immutable: [],
+};
+
+/** Append-only tables (D-035 B-04; plan §8): no owner DML, refusing triggers. */
+const APPEND_ONLY_TABLES = ['operator_audit', 'item_allergen_history', 'menu_activity'];
+
+/** Menu-domain tables (0008): nobody, not even their owner, may TRUNCATE them (D-414). */
+const MENU_TABLES = [
+  'menu_settings',
+  'menus',
+  'menu_categories',
+  'menu_items',
+  'modifier_groups',
+  'modifier_options',
+  'menu_texts',
+  'category_texts',
+  'item_texts',
+  'modifier_group_texts',
+  'modifier_option_texts',
+  'item_allergens',
+  'item_allergen_history',
+  'menu_activity',
+];
+
+/** Integrity triggers that must exist and stay enabled, by table. */
+const REQUIRED_TRIGGERS: Record<string, string[]> = {
+  operator_audit: ['operator_audit_no_truncate', 'operator_audit_no_update_delete'],
+  menu_items: ['menu_items_amount_precision'],
+  modifier_options: ['modifier_options_amount_precision'],
+  menu_settings: ['menu_settings_currency_lock'],
+  item_allergens: ['item_allergens_confirm', 'item_allergens_record_history'],
+  item_allergen_history: [
+    'item_allergen_history_guard',
+    'item_allergen_history_no_truncate',
+    'item_allergen_history_no_update_delete',
+  ],
+  menu_activity: ['menu_activity_no_truncate', 'menu_activity_no_update_delete'],
 };
 
 /**
@@ -91,10 +134,16 @@ async function catalogViolations(client: pg.Client): Promise<string[]> {
     }
     if (p.roles.includes('app_runtime') || p.roles.includes('app_operator')) {
       const canonical = p.tbl === 'tenants' ? CANONICAL_TENANT_ROW_EXPR : CANONICAL_TENANT_EXPR;
-      if (p.qual !== canonical)
-        v.push(`${label}: runtime USING is not the canonical tenant expression`);
-      if (p.cmd !== 'r' && p.chk !== null && p.chk !== canonical)
-        v.push(`${label}: runtime WITH CHECK is not canonical`);
+      if (p.cmd === 'a') {
+        // An INSERT policy has no USING clause; its WITH CHECK must be the canonical one.
+        if (p.qual !== null || p.chk !== canonical)
+          v.push(`${label}: runtime INSERT check is not the canonical tenant expression`);
+      } else {
+        if (p.qual !== canonical)
+          v.push(`${label}: runtime USING is not the canonical tenant expression`);
+        if (p.cmd !== 'r' && p.chk !== null && p.chk !== canonical)
+          v.push(`${label}: runtime WITH CHECK is not canonical`);
+      }
     }
   }
 
@@ -157,17 +206,51 @@ async function catalogViolations(client: pg.Client): Promise<string[]> {
                                        WHERE a.grantee = 0)) AS ok`);
   if (defaults[0]?.ok !== true) v.push('default privileges: functions are executable by PUBLIC');
 
-  // The audit trail is append-only.
-  const audit = await q<{ owner_mutate: boolean; triggers: number }>(`
-      SELECT has_table_privilege('app_owner', 'app.operator_audit', 'UPDATE')
-          OR has_table_privilege('app_owner', 'app.operator_audit', 'DELETE')
-          OR has_table_privilege('app_owner', 'app.operator_audit', 'TRUNCATE') AS owner_mutate,
+  // The audit trail and the menu history and activity records are append-only.
+  for (const table of APPEND_ONLY_TABLES) {
+    const audit = await q<{ owner_mutate: boolean; triggers: number }>(`
+      SELECT has_table_privilege('app_owner', 'app.${table}', 'UPDATE')
+          OR has_table_privilege('app_owner', 'app.${table}', 'DELETE')
+          OR has_table_privilege('app_owner', 'app.${table}', 'TRUNCATE') AS owner_mutate,
              (SELECT count(*)::int FROM pg_trigger t
-              WHERE t.tgrelid = 'app.operator_audit'::regclass AND NOT t.tgisinternal
+              WHERE t.tgrelid = 'app.${table}'::regclass AND NOT t.tgisinternal
                 AND t.tgenabled <> 'D') AS triggers`);
-  if (audit[0]?.owner_mutate !== false) v.push('operator_audit: the owner may modify history');
-  if ((audit[0]?.triggers ?? 0) < 2)
-    v.push('operator_audit: immutability triggers missing or disabled');
+    if (audit[0]?.owner_mutate !== false) v.push(`${table}: the owner may modify history`);
+    if ((audit[0]?.triggers ?? 0) < 2)
+      v.push(`${table}: immutability triggers missing or disabled`);
+  }
+
+  // Every reviewed integrity trigger exists and is enabled.
+  const triggers = new Set(
+    (
+      await q<{ name: string }>(`
+      SELECT c.relname || '.' || t.tgname AS name FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'app' AND NOT t.tgisinternal AND t.tgenabled <> 'D'`)
+    ).map((t) => t.name),
+  );
+  for (const [table, names] of Object.entries(REQUIRED_TRIGGERS)) {
+    for (const name of names) {
+      if (!triggers.has(`${table}.${name}`))
+        v.push(`trigger ${table}.${name}: missing or disabled`);
+    }
+  }
+
+  // Nobody may TRUNCATE menu data (TRUNCATE ignores RLS), and no application role may DELETE or
+  // TRUNCATE anything in app (D-414; the runtime only archives).
+  for (const t of await q<{ role: string; tbl: string; priv: string }>(`
+      SELECT r.rolname AS role, c.relname AS tbl, p.priv
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
+           (VALUES ('app_runtime'), ('app_operator'), ('app_definer'), ('app_owner')) AS r(rolname),
+           unnest(ARRAY['DELETE', 'TRUNCATE']) AS p(priv)
+      WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')
+        AND has_table_privilege(r.rolname, c.oid, p.priv)`)) {
+    const menu = MENU_TABLES.includes(t.tbl);
+    if (t.role === 'app_runtime' || t.role === 'app_operator')
+      v.push(`table ${t.tbl}: ${t.role} may ${t.priv}`);
+    else if (menu && (t.priv === 'TRUNCATE' || t.role === 'app_definer'))
+      v.push(`table ${t.tbl}: ${t.role} may ${t.priv}`);
+  }
 
   // The definer creates nothing (review R2-07): no CREATE on any schema.
   const definerCreate = await q<{ schema: string }>(`
@@ -406,6 +489,78 @@ describe('adversarial: the operator audit trail is append-only (audit B-04)', ()
     );
     await expect(asRole(operatorUrl, 'SELECT * FROM app.operator_audit')).rejects.toThrow(
       /permission denied/,
+    );
+  });
+});
+
+describe('adversarial: the menu-domain catalog rules (0008, M4.2)', () => {
+  /** Applies a mutation as the owner, checks the expected finding, then restores. */
+  async function flagged(mutation: string, finding: string, restore: string): Promise<void> {
+    await asRole(ownerUrl, mutation);
+    try {
+      expect(await catalogViolations(admin)).toContain(finding);
+    } finally {
+      await asRole(ownerUrl, restore);
+    }
+    expect(await catalogViolations(admin)).toEqual([]);
+  }
+
+  it('dropping a menu table backstop is flagged', async () => {
+    await flagged(
+      'DROP POLICY menus_tenant_guard ON app.menus',
+      'table menus: no restrictive tenant policy for app_runtime',
+      `CREATE POLICY menus_tenant_guard ON app.menus AS RESTRICTIVE FOR ALL TO app_runtime, app_operator
+       USING (tenant_id = (SELECT app.current_tenant_id()))
+       WITH CHECK (tenant_id = (SELECT app.current_tenant_id()))`,
+    );
+  });
+
+  it('an append policy without the canonical check is flagged', async () => {
+    await flagged(
+      `DROP POLICY menu_activity_tenant_append ON app.menu_activity;
+       CREATE POLICY menu_activity_tenant_append ON app.menu_activity FOR INSERT TO app_runtime
+       WITH CHECK (true)`,
+      'policy menu_activity.menu_activity_tenant_append: runtime INSERT check is not the canonical tenant expression',
+      `DROP POLICY menu_activity_tenant_append ON app.menu_activity;
+       CREATE POLICY menu_activity_tenant_append ON app.menu_activity FOR INSERT TO app_runtime
+       WITH CHECK (tenant_id = (SELECT app.current_tenant_id()))`,
+    );
+  });
+
+  it('disabling an integrity trigger is flagged', async () => {
+    await flagged(
+      'ALTER TABLE app.menu_items DISABLE TRIGGER menu_items_amount_precision',
+      'trigger menu_items.menu_items_amount_precision: missing or disabled',
+      'ALTER TABLE app.menu_items ENABLE TRIGGER menu_items_amount_precision',
+    );
+  });
+
+  it('disabling the history immutability triggers is flagged', async () => {
+    await flagged(
+      `ALTER TABLE app.menu_activity DISABLE TRIGGER menu_activity_no_update_delete`,
+      'menu_activity: immutability triggers missing or disabled',
+      'ALTER TABLE app.menu_activity ENABLE TRIGGER menu_activity_no_update_delete',
+    );
+  });
+
+  it('a DELETE grant to the runtime is flagged', async () => {
+    await flagged(
+      'GRANT DELETE ON app.menus TO app_runtime',
+      'table menus: app_runtime may DELETE',
+      'REVOKE DELETE ON app.menus FROM app_runtime',
+    );
+  });
+
+  it('the owner regaining TRUNCATE or DML on history is flagged', async () => {
+    await flagged(
+      'GRANT TRUNCATE ON app.menu_items TO app_owner',
+      'table menu_items: app_owner may TRUNCATE',
+      'REVOKE TRUNCATE ON app.menu_items FROM app_owner',
+    );
+    await flagged(
+      'GRANT UPDATE ON app.item_allergen_history TO app_owner',
+      'item_allergen_history: the owner may modify history',
+      'REVOKE UPDATE ON app.item_allergen_history FROM app_owner',
     );
   });
 });

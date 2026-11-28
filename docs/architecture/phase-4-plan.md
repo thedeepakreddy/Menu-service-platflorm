@@ -6,9 +6,10 @@
 - D-420 (governance and configuration step, `7a95dac`, CI #41) is accepted.
 - The revised plan and decisions D-422 – D-430 are approved in principle, with the owner's
   amendments (owner, 2026-11-28).
-- **Authorized:** this governance reconciliation, then **M4.1 only**.
+- M4.1 (contracts) is accepted: `eb993f4`, CI #44 (owner, 2026-11-28).
+- **Authorized:** **M4.2 only** (database schema, migration and tenant isolation; §10c).
 - **Not authorized:**
-  - M4.2 onward, each of which needs the owner's review of the previous milestone;
+  - M4.3 onward, each of which needs the owner's review of the previous milestone;
   - Phase 8a and Phase 5;
   - merge, deployment, release and provisioning.
 
@@ -249,22 +250,44 @@ Column meanings:
 | SRC-424 | No ordering, cart, payments or POS                                        | Doc 01 §7; Doc 03 §8; Doc 05 §7              | Exclusions                | No such fields in any schema                                                      | —                  | Strict schemas                             |
 
 SRC-423 (exact schema open; Doc 04 §29, Doc 01 §22, G-15) is answered by D-043 and this plan, with the
-concrete schema in M4.2. SRC-410 (publish-time safety checks) and SRC-425 – SRC-428 (customer UI, owner UI, publishing,
+concrete schema in M4.2 (§10c). SRC-410 (publish-time safety checks) and SRC-425 – SRC-428 (customer UI, owner UI, publishing,
 later phases) are outside Phase 4. Publishing moves to 8a.
+
+**M4.2 (database) coverage.** Migration `0008_menu_domain.sql`; tests in
+`apps/api/src/infrastructure/database/menu-schema.db.test.ts` and `catalog.db.test.ts` (§10c).
+
+| ID      | M4.2 database enforcement                                                                    | Tests (describe block)                                      |
+| ------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| SRC-401 | Category table; depth and same-menu key; sibling-position uniqueness                         | categories; ordering                                        |
+| SRC-402 | §5 CHECK constraints; uuid keys                                                              | CHECK constraints                                           |
+| SRC-403 | No DELETE or TRUNCATE grant; archive columns and their CHECKs                                | grants; ordering (archive)                                  |
+| SRC-404 | Item table; one category; flags; availability; media reference format                        | CHECK constraints; categories (item move)                   |
+| SRC-405 | Amount CHECKs; precision trigger                                                             | money                                                       |
+| SRC-406 | Currency allowlist; HUF whole units; currency lock                                           | money                                                       |
+| SRC-407 | Selection CHECKs; delta range                                                                | CHECK constraints                                           |
+| SRC-408 | Availability CHECKs                                                                          | CHECK constraints                                           |
+| SRC-409 | EU 14 codes, four states; active confirmer; server time; history by trigger only             | allergen facts; append-only                                 |
+| SRC-411 | Media reference CHECK (never a URL)                                                          | CHECK constraints                                           |
+| SRC-412 | Deferrable unique positions                                                                  | ordering                                                    |
+| SRC-414 | Text tables; locale and state CHECKs                                                         | CHECK constraints                                           |
+| SRC-416 | RLS forced, canonical policies, backstops, composite keys, no-context and cross-tenant cases | tenant context; composite foreign keys; catalog adversarial |
+| SRC-418 | Activity table; action list; append-only                                                     | CHECK constraints; append-only                              |
+| SRC-421 | Deferred constraints and rollback                                                            | ordering (rollback)                                         |
+| SRC-422 | Plain-SQL migration, atomic, fresh-database verified                                         | migration 0008 on a fresh database                          |
 
 ## 10. Milestones
 
-| Milestone | Scope                                                                                           | Status                                         |
-| --------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| M4.0      | Reconnaissance and source reconciliation                                                        | accepted                                       |
-| D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                                       |
-| Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                              |
-| M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | implemented; awaiting owner review (M4.1 gate) |
-| M4.2      | Migration, RLS, grants, catalog                                                                 | not authorized (owner review)                  |
-| M4.3      | Module operations                                                                               | not authorized                                 |
-| M4.4      | Owner API, contract document, D-430 rule                                                        | not authorized                                 |
-| M4.5      | Adversarial suite                                                                               | not authorized                                 |
-| M4.6      | Closure candidate                                                                               | not authorized                                 |
+| Milestone | Scope                                                                                           | Status                                                |
+| --------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| M4.0      | Reconnaissance and source reconciliation                                                        | accepted                                              |
+| D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                                              |
+| Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                                     |
+| M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | accepted (`eb993f4`, CI #44)                          |
+| M4.2      | Migration, RLS, grants, catalog                                                                 | implemented (§10c); awaiting owner review (M4.2 gate) |
+| M4.3      | Module operations                                                                               | not authorized                                        |
+| M4.4      | Owner API, contract document, D-430 rule                                                        | not authorized                                        |
+| M4.5      | Adversarial suite                                                                               | not authorized                                        |
+| M4.6      | Closure candidate                                                                               | not authorized                                        |
 
 ## 10a. M4.1 log: contracts
 
@@ -324,6 +347,162 @@ to `src/index.ts`.
   supported.
 - **Expected-version concurrency for modifier groups and options** is approved.
 - **The character-counting correction** (§5) is accepted. Phase 2 behaviour is unchanged.
+
+## 10c. M4.2 log: database schema, migration and tenant isolation
+
+**Scope delivered** (owner authorization "M4.2 only", 2026-11-28): migration
+`apps/api/migrations/0008_menu_domain.sql`, the runtime allowlist in
+`apps/api/src/infrastructure/database/role-policy.ts`, the catalog rules in `catalog.db.test.ts`,
+and the schema tests in `menu-schema.db.test.ts`. No module code, API, UI or publishing.
+
+**Tables (14):**
+
+- `menu_settings`, `menus`, `menu_categories`, `menu_items`, `modifier_groups`, `modifier_options`;
+- the text tables `menu_texts`, `category_texts`, `item_texts`, `modifier_group_texts`,
+  `modifier_option_texts`;
+- `item_allergens`, `item_allergen_history`, `menu_activity`.
+
+**Isolation (unchanged model, D-028, D-035):**
+
+- Every table has RLS enabled and forced, the canonical tenant policy for `app_runtime`, and the
+  restrictive backstop `<table>_tenant_guard` for `app_runtime` and `app_operator`.
+- History and activity have separate SELECT and INSERT policies only: no UPDATE or DELETE
+  policy exists.
+- The tenant context comes only from `withTenant()`; the tests use it for every write.
+- `app_owner` has no row policy, so it reads and writes no menu rows. `app_operator` and
+  `app_definer` have no privilege on any menu table.
+- No SECURITY DEFINER function. The six trigger functions are SECURITY INVOKER, run under the
+  caller's RLS, are owned by `app_owner`, have a pinned `search_path`, and nobody may EXECUTE
+  them directly.
+
+**Keys:** every primary key is `(tenant_id, id)` (or the natural key with `tenant_id`), and every
+foreign key includes `tenant_id`:
+
+- a child can never reference another tenant's parent, because foreign-key checks bypass RLS
+  and the composite key is what stops it;
+- a duplicate-key error cannot reveal that an identifier exists in another tenant;
+- allergen confirmers and activity actors reference `app.memberships (tenant_id, account_id)`.
+
+**Grants:**
+
+- The runtime has SELECT and INSERT, and UPDATE only on the columns an operation may change.
+- Immutable for the runtime: `tenant_id`, `id`, parent references (no re-parenting or menu move;
+  an item may still change category), locale keys, creation times and the confirmation time.
+- No DELETE or TRUNCATE anywhere (D-414).
+- On history and activity: SELECT, plus INSERT without the time and identifier columns.
+- `role-policy.ts` lists exactly these 40 table privileges; the startup check refuses any
+  difference.
+
+**Rules enforced by the database:**
+
+| Rule                                                                                                    | Mechanism                                                                               |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| §5 limits (names, descriptions, alt text, media reference, prices, deltas, selection, versions)         | CHECK constraints, in code points (`length()`)                                          |
+| Price present iff `fixed`/`from`; position iff active; archive time iff archived                        | CHECK constraints                                                                       |
+| Locales `en`/`hu`; text states `draft`/`reviewed` (no row = untranslated)                               | CHECK constraints                                                                       |
+| EU 14 codes and the four allergen states; the activity action list; outcome `succeeded`                 | CHECK constraints                                                                       |
+| Two category levels, parent in the same menu (D-404)                                                    | Composite foreign key on `(tenant, menu, parent, true)` → `(tenant, menu, id, is_root)` |
+| Unique sibling positions (D-406)                                                                        | Deferrable unique constraints, checked at commit so a reorder can permute               |
+| Currency precision, HUF in whole forints, for item prices and option deltas (D-407, D-423)              | Trigger `menu_amount_precision` (SQLSTATE `PTM02`; `PTM01` when no currency is set)     |
+| Currency locked once any price exists, archived records included (D-423)                                | Trigger `menu_currency_lock` (`PTM03`)                                                  |
+| The confirmer is an active member; the confirmation time is server time (D-426)                         | Trigger `item_allergen_confirm` (`PTM04`)                                               |
+| Every confirmation writes one history row; history cannot be written directly                           | Triggers `item_allergen_record_history` and `item_allergen_history_guard` (`PTX02`)     |
+| History and activity refuse UPDATE, DELETE and TRUNCATE, for every role the triggers bind               | Trigger `menu_record_immutable` (`PTX01`), on top of missing privileges and policies    |
+| Nobody, not even the owner, may TRUNCATE menu data (TRUNCATE ignores RLS); the owner has no history DML | Privileges revoked from `app_owner`                                                     |
+
+**Rules left to the service (M4.3)**, because they need request context or are proposals:
+
+- alt text when a media reference is set (it is per locale, in another row);
+- `max_select` not above the active option count;
+- no new children under archived parents;
+- dense positions (no gaps);
+- the tenant's active status (the owner guard);
+- the resource caps of §6 (not approved).
+
+**Implementation choices for owner review.** None changes an approved decision; each is the
+narrowest reading the plan allowed.
+
+1. **Currency lock scope:** "once any priced item exists" is read as any item with an amount
+   **or any option with a non-zero price delta**, archived or not.
+   - Otherwise a currency change could leave option deltas invalid for the new currency.
+2. **Precision also applies to option deltas.** D-407 requires currency precision for all money.
+3. **History is written by the database.** A trigger writes one history row per confirmation,
+   and a direct INSERT is refused.
+   - This guarantees that history exists for every change without a SECURITY DEFINER function.
+   - M4.3 therefore does not write history itself.
+4. **Server time for confirmations:** a trigger always sets `confirmed_at`, and activity times
+   default to the server time. The runtime cannot set either.
+5. **Position convention for every ordered entity:** positions are integers ≥ 0, and an
+   archived record has no position. The plan stated this for menus only; categories, items,
+   groups and options follow the same rule.
+6. **Error codes for M4.3 mapping:** `PTM01` currency not set, `PTM02` precision, `PTM03`
+   currency locked, `PTM04` confirmer not active, `PTX02` direct history insert.
+   - Constraint names identify CHECK, foreign-key and unique violations.
+7. **Activity entity types:** `menu_settings`, `menu`, `category`, `item`, `modifier_group`,
+   `modifier_option`.
+   - A reorder record references the parent scope: the tenant's settings for menus, otherwise
+     the parent record.
+   - An allergen confirmation references the item; its detail is in the history.
+8. **Catalog rule extension:** an INSERT-only runtime policy must have no USING clause and the
+   canonical WITH CHECK.
+   - Previously any runtime policy needed the canonical USING clause, which an INSERT policy
+     cannot have. This adds a rule and loosens none.
+
+**Verified in tests** (`menu-schema.db.test.ts`, 119 tests; catalog, 6 new adversarial tests):
+
+- **Fresh database:** global setup provisions and migrates a new database; all 14 tables have
+  RLS forced. A late failure inside 0008 leaves no menu table or function and no `applied`
+  record, and the real 0008 then applies cleanly.
+- **Without a tenant context:**
+  - every table returns zero rows, although rows exist;
+  - INSERT is refused by RLS;
+  - UPDATE changes nothing.
+- **In another tenant's context:**
+  - only that tenant's rows are visible;
+  - an UPDATE by identifier changes nothing;
+  - a row stamped with another tenant's id is refused.
+- **Cross-tenant references:** ten foreign-key cases are refused (category, subcategory, item,
+  group, option, texts, allergen, confirmer, actor).
+- **Constraints:** each §5 limit at its boundary, accepted and refused (for example 120/121 code
+  points with emoji, 500/501, 2,000/2,001); presentation and amount rules; selection rules;
+  locales, states, codes and actions.
+- **Ordering and rollback:**
+  - a permutation inside one transaction succeeds;
+  - a duplicate position fails at commit and rolls back the whole transaction, activity record
+    included;
+  - an application error rolls everything back.
+- **Grants:**
+  - DELETE and TRUNCATE are refused for the runtime on all 14 tables;
+  - the immutable columns are not updatable;
+  - the owner cannot TRUNCATE any menu table;
+  - the restricted runtime role passes the startup role check.
+- **Append-only:** UPDATE, DELETE and TRUNCATE are refused for the runtime, the owner, the
+  definer (via SET ROLE) and the operator.
+  - A superuser is refused by the triggers.
+  - **Limitation shown by a test:** a superuser with `session_replication_role = replica`
+    bypasses the triggers. The test runs inside a rolled-back transaction (G-406).
+- **Mutation checks** (each change made temporarily, the tests run, then reverted):
+
+  | Change                                    | Failing tests                                               |
+  | ----------------------------------------- | ----------------------------------------------------------- |
+  | Precision trigger removed                 | 10                                                          |
+  | History guard disabled                    | 1                                                           |
+  | `tenant_id` made updatable                | 1                                                           |
+  | Depth key replaced by a plain foreign key | 2                                                           |
+  | Confirmer status check removed            | 1                                                           |
+  | Owner keeps DELETE on history             | 10                                                          |
+  | Permissive policy widened to `true`       | 8 (the backstop still isolated, and the catalog flagged it) |
+  | Name limit raised to 200                  | 1                                                           |
+
+**Residuals (recorded in GAPS):**
+
+- G-406 (append-only, not tamper-proof) stays open, now with the test above as evidence.
+- G-409: two races the database does not close.
+  - A confirmer's membership revoked concurrently with a confirmation. The runtime cannot lock
+    memberships, so the owner guard and session revocation remain the controls.
+  - A currency change under REPEATABLE READ or SERIALIZABLE racing a new price. `withTenant()`
+    uses READ COMMITTED, where `FOR SHARE` serialises the two.
+- G-410: the service-level rules listed above, which M4.3 must implement and test.
 
 ## 11. Consistency verification (Step 2, before any code)
 

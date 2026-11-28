@@ -1593,12 +1593,31 @@ decision with its source anchors. The full traceability matrix is in §9.
   - expected-version concurrency for modifier groups and options;
   - the character-counting documentation correction, with Phase 2 unchanged.
 
+**M4.1 closure (owner, 2026-11-28):** approved; `eb993f4` and CI #44 are the closure
+reference. M4.2 only is authorized.
+
+**M4.2 implementation (2026-11-28; awaiting the owner's review):**
+
+- Migration `0008_menu_domain.sql` implements plan §4 – §5 and §8 with the existing isolation
+  model, and no SECURITY DEFINER function.
+- Eight implementation choices are listed for review in
+  [phase-4-plan §10c](architecture/phase-4-plan.md). None changes an approved decision:
+  - currency lock scope;
+  - precision for option deltas;
+  - history written by trigger;
+  - server-set confirmation and activity times;
+  - the position convention for all ordered entities;
+  - error codes;
+  - activity entity types;
+  - the catalog rule for INSERT-only policies.
+- New gaps: G-409 (races) and G-410 (rules left to the M4.3 service).
+
 **Suspended and retired tenants:** they cannot manage menu data; the established
 indistinguishable 404 applies.
 
 **Not authorized by this decision:**
 
-- M4.2 and later milestones (each needs the owner's review of the previous one);
+- M4.3 and later milestones (each needs the owner's review of the previous one);
 - Phase 8a and Phase 5;
 - merge, deployment, release and provisioning.
 
