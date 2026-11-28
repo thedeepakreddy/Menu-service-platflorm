@@ -125,10 +125,20 @@ export const webEnvSchema = z
         message: 'must be set explicitly in staging and production',
       });
     }
+    // OD-1 (owner, 2026-11-28; D-042): staging and production must sit behind at least one trusted
+    // proxy. With 0, no visitor can be attributed and every visitor shares one per-client API
+    // budget (G-53). Development and test may still use 0.
+    if (PRODUCTION_LIKE.has(env.APP_ENV) && env.WEB_TRUSTED_PROXY_HOPS === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WEB_TRUSTED_PROXY_HOPS'],
+        message: 'must be at least 1 in staging and production (OD-1)',
+      });
+    }
     // Phase 3 (D-037): the public pages forward each visitor's address to the API with the BFF
     // credential. Without it, every visitor would share ONE per-client API budget. The forwarded
-    // address is only as good as WEB_TRUSTED_PROXY_HOPS: with 0 (no proxy in front), no visitor
-    // can be attributed and the shared budget remains (G-53; owner decision pending).
+    // address is only as good as WEB_TRUSTED_PROXY_HOPS, which must be at least 1 in staging and
+    // production (OD-1). Whether it matches the real proxy chain is a deployment check (G-53).
     if (PRODUCTION_LIKE.has(env.APP_ENV) && env.WEB_API_BFF_CREDENTIAL === undefined) {
       ctx.addIssue({
         code: 'custom',

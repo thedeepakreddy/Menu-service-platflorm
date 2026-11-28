@@ -63,7 +63,8 @@ until the owner approves it.
 | [D-038](#d-038) | Web login abuse controls                                                          | approved (owner C-03) — implemented                     | 2026-11-27 |
 | [D-039](#d-039) | Phase 2 formal closure: owner acceptance of R-01 – R-08 and approved defaults     | approved (owner) — Phase 2 CLOSED, PASS WITH CONDITIONS | 2026-11-28 |
 | [D-040](#d-040) | Phase 3 owner decisions O-1 – O-10 and implementation authorization               | approved (owner)                                        | 2026-11-28 |
-| [D-041](#d-041) | Phase 3 engineering record: configuration, dependencies, loading, open decisions  | proposed — pending owner acceptance at Phase 3 closure  | 2026-11-28 |
+| [D-041](#d-041) | Phase 3 engineering record: configuration, dependencies, loading, open decisions  | accepted with Phase 3 closure (D-042)                   | 2026-11-28 |
+| [D-042](#d-042) | Phase 3 formal acceptance and closure; owner decisions OD-1 and OD-2              | approved (owner)                                        | 2026-11-28 |
 
 ---
 
@@ -1453,8 +1454,9 @@ approval.
 
 **Title:** Phase 3 engineering record. It covers configuration hardening, dependency review,
 loading feedback, the default preset, and the decisions still open for the owner.
-**Status:** **proposed**, implemented in the Phase 3 closure candidate and pending owner
-acceptance. None of this is production approval; PP-01 – PP-11 stay open.
+**Status:** **accepted** with the Phase 3 closure acceptance (owner, 2026-11-28; see
+[D-042](#d-042)). Open decisions OD-1 and OD-2 below were decided in D-042. None of this is
+production approval; PP-01 – PP-11 stay open.
 **Context:** these items arose while implementing and verifying Phase 3 (M3.1 – M3.6). They
 include findings of the M3.6 separate-context review (see
 [`audit/phase-3-report.md`](audit/phase-3-report.md)). Each stays inside D-040 and the
@@ -1521,3 +1523,32 @@ Phase 1–2 invariants. None changes an API contract, the database schema or the
 - **OD-2 — status code for a rate-limited visitor (G-54).** An API 429 on a public page becomes
   the generic error page with status 500. The owner decides whether to map it to 503 or 429
   with `Retry-After`, which needs a framework approach for setting status from a page.
+
+## D-042
+
+**Title:** Phase 3 formal acceptance and closure; owner decisions OD-1 and OD-2
+**Status:** approved (owner), 2026-11-28.
+**Approval evidence:** the owner's "M4.0 Review — Owner Decisions and Authorization" message, and
+the Phase 4 Engineering Specification §2 and Controlled Execution Prompt, both supplied by the
+owner on 2026-11-28.
+
+1. **Phase 3 (Customer Platform Foundation) is accepted and closed.**
+   - Code commit `a9e27a2`; closure documentation commit `d3a3a58`; branch
+     `claude/phase-1-audit-closure-x347eo`.
+   - The acceptance covers the closure candidate as reviewed
+     ([`audit/phase-3-report.md`](audit/phase-3-report.md)), including the
+     [D-041](#d-041) engineering record.
+   - Phase 3's scope, integrity and residuals are preserved and not reopened.
+2. **OD-1:** `WEB_TRUSTED_PROXY_HOPS=0` is **forbidden in staging and production**.
+   - Implemented in `apps/web/src/env.ts`, which refuses to start; covered by tests.
+   - Whether the configured hops match the real deployment topology stays unverified until a
+     deployment exists (G-53).
+3. **OD-2:** a rate-limited public visitor seeing HTTP 500 is a **temporary residual**.
+   - Remediation to 429 stays tracked (G-54).
+   - It must not be changed silently as part of the Menu Domain work.
+4. **Residuals preserved:**
+   - G-50 (native Hungarian review), G-51 (no-JavaScript 404), G-52 – G-57;
+   - PP-01 – PP-11 stay open pre-production blockers.
+5. **Not authorized:** merge, deployment, release, provisioning and Phase 5 work. Phase 4 has
+   accepted its M4.0 reconnaissance only. Implementation (M4.1 onward) needs the owner's approval
+   of the revised Phase 4 plan.

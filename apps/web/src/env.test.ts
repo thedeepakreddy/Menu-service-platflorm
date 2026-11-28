@@ -61,6 +61,21 @@ describe('parseWebEnv', () => {
     },
   );
 
+  it('forbids WEB_TRUSTED_PROXY_HOPS=0 in staging and production, with or without login (OD-1)', () => {
+    for (const APP_ENV of ['production', 'staging']) {
+      expect(() => parseWebEnv({ ...publicOnly, APP_ENV, WEB_TRUSTED_PROXY_HOPS: '0' })).toThrow(
+        /WEB_TRUSTED_PROXY_HOPS is invalid/,
+      );
+      expect(() =>
+        parseWebEnv({ ...publicOnly, APP_ENV, WEB_TRUSTED_PROXY_HOPS: '1' }),
+      ).not.toThrow();
+    }
+    // Development and test may still run without a proxy in front.
+    for (const APP_ENV of ['development', 'test']) {
+      expect(() => parseWebEnv({ APP_ENV, WEB_TRUSTED_PROXY_HOPS: '0' })).not.toThrow();
+    }
+  });
+
   it('rejects a missing APP_ENV', () => {
     expect(() => parseWebEnv({})).toThrow(/APP_ENV is required/);
   });
@@ -137,6 +152,11 @@ describe('login configuration (D-030, D-034, D-038)', () => {
     [
       'no explicit proxy hops in production (R2-04)',
       { ...full, WEB_TRUSTED_PROXY_HOPS: undefined },
+      'WEB_TRUSTED_PROXY_HOPS',
+    ],
+    [
+      'zero proxy hops in production with login (OD-1)',
+      { ...full, WEB_TRUSTED_PROXY_HOPS: '0' },
       'WEB_TRUSTED_PROXY_HOPS',
     ],
     [
