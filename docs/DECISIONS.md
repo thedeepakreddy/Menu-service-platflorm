@@ -65,6 +65,8 @@ until the owner approves it.
 | [D-040](#d-040) | Phase 3 owner decisions O-1 – O-10 and implementation authorization               | approved (owner)                                        | 2026-11-28 |
 | [D-041](#d-041) | Phase 3 engineering record: configuration, dependencies, loading, open decisions  | accepted with Phase 3 closure (D-042)                   | 2026-11-28 |
 | [D-042](#d-042) | Phase 3 formal acceptance and closure; owner decisions OD-1 and OD-2              | approved (owner)                                        | 2026-11-28 |
+| [D-043](#d-043) | Phase 4 menu-domain decisions D-401 – D-430                                       | approved (owner)                                        | 2026-11-28 |
+| [D-044](#d-044) | Roadmap amendment S-C: Phase 8 split; publishing core (8a) after Phase 4          | approved (owner)                                        | 2026-11-28 |
 
 ---
 
@@ -1552,3 +1554,77 @@ owner on 2026-11-28.
 5. **Not authorized:** merge, deployment, release, provisioning and Phase 5 work. Phase 4 has
    accepted its M4.0 reconnaissance only. Implementation (M4.1 onward) needs the owner's approval
    of the revised Phase 4 plan.
+
+## D-043
+
+**Title:** Phase 4 (Menu domain) decisions D-401 – D-430
+**Status:** approved (owner), 2026-11-28.
+**Approval evidence:**
+
+- the owner's "M4.0 Review — Owner Decisions and Authorization": D-401 – D-421, the
+  suspended-tenant rule, security and architecture constraints, and exclusions;
+- the owner's approval of the revised plan and D-422 – D-430 "incorporating the amendments and
+  conditions from my review".
+
+**Record:** [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md) §2 holds every
+decision with its source anchors. The full traceability matrix is in §9.
+
+**Owner amendments applied:**
+
+1. **Field limits are reconciled upward, never reduced.** All names are 1–120 characters, as
+   approved in D-418 (plan §5).
+2. **Resource caps** are documented with their justification and are **not enforced** before
+   the owner's confirmation at the M4.3 gate (plan §6).
+3. **D-430's composition-root exception** is narrow and explicit: only `create-app.ts`, and only
+   `modules/menu/index.ts` (plan §7).
+4. **The immutability guarantee is corrected.** History and activity are append-only for the
+   application roles, not tamper-proof against the database owner's DDL or a superuser (plan §8,
+   gap G-406).
+
+**Suspended and retired tenants:** they cannot manage menu data; the established
+indistinguishable 404 applies.
+
+**Not authorized by this decision:**
+
+- M4.2 and later milestones (each needs the owner's review of the previous one);
+- Phase 8a and Phase 5;
+- merge, deployment, release and provisioning.
+
+## D-044
+
+**Title:** Roadmap amendment S-C. Phase 8 is split; the publishing core (8a) follows Phase 4.
+**Status:** approved (owner), 2026-11-28, as D-422.
+**Authority:** Doc 05 §11 (p.4): phase order "can be amended only through a documented,
+approved change". Doc 05 §17 (p.7) requires amendments to carry explicit owner approval, a
+reason, the impacted phases and criteria, and a decision-log record.
+
+**Reason:**
+
+- Customer exposure requires published content (Doc 03 §24 p.6; Doc 05 §7 p.3), with no partial
+  publication (Doc 04 §15 p.5).
+- Under the original order, Phase 5 (customer experience) would render the menu before Phase 8
+  provides publishing.
+- Doc 01 §19 already places publishing (its Phase E) before the owner dashboard.
+
+**Change:**
+
+- **Phase 8a: publishing core.**
+  - Scope: draft → validation → publish an immutable version; public delivery reads only the
+    latest successfully published version; a failed publish keeps the previous one (Doc 04 §15;
+    Doc 05 §13 Phase 8).
+  - Order: directly after Phase 4.
+  - Gate: its own; it is **not** authorized by this decision.
+- **Phase 8b: privacy-preserving analytics.**
+  - Scope: the rest of the original Phase 8.
+  - Order: its original position, after Phase 7.
+
+**Resulting order:** 0 – 4, **8a**, 5, 6, 7, **8b**, 9, 10.
+
+**Impacted:**
+
+- Phase 5 now depends on 8a; its exit gate tests real published content.
+- Phase 4 builds the draft domain only: versions and deterministic ordering, no publish
+  operation, no public read path.
+- SEQ-3 is resolved ([`architecture/phase-mapping.md`](architecture/phase-mapping.md)).
+
+**The specification PDFs are not modified.** This record amends execution order only.
