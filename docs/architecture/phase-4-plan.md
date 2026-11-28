@@ -107,8 +107,8 @@ Engineering inference is labelled **INFERRED**. Everything else cites its source
 | `menus`                       | Named; `status` active or archived; dense `position` (none while archived; restore appends at the end); `version`.                                                                                       |
 | `menu_categories`             | `menu_id`, optional `parent_id` (two levels at most, same menu); dense position per (menu, parent); status; version.                                                                                     |
 | `menu_items`                  | `category_id`. `price_presentation`; `price_minor` is required for `fixed` and `from` and absent for `price_on_request`. `availability`; opaque `media_ref`; the three flags; position; status; version. |
-| `modifier_groups`             | `item_id`; `required`, `min_select`, `max_select`; position; status (D-424).                                                                                                                             |
-| `modifier_options`            | `group_id`; `price_delta_minor` (may be negative, D-424); availability; position; status.                                                                                                                |
+| `modifier_groups`             | `item_id`; `required`, `min_select`, `max_select`; position; status (D-424); `version` (D-415: their update contracts take `expectedVersion`; added at M4.1).                                            |
+| `modifier_options`            | `group_id`; `price_delta_minor` (may be negative, D-424); availability; position; status; `version` (D-415: their update contracts take `expectedVersion`; added at M4.1).                               |
 | Text records (one per entity) | (entity, locale) with name, descriptions and alt text as relevant; `state` `draft` or `reviewed`; no record means `untranslated`.                                                                        |
 | `item_allergens`              | (item, allergen code). `state`; confirmer as a foreign key to an active membership; confirmation time; version. No record means `unknown`.                                                               |
 | `item_allergen_history`       | Append-only: previous state, new state, actor, time.                                                                                                                                                     |
@@ -155,8 +155,14 @@ names use 1–120**. All other values are those of the approved revised plan.
 | Options per group                                                  | 1–30 per group payload                                                                               |
 | Expected version                                                   | Integer ≥ 1                                                                                          |
 
-Character counts are code points, the same as the Phase 2 display-name rules. The database
-enforces the same limits as CHECK constraints (M4.2).
+Character counts are Unicode code points, the unit of PostgreSQL's `length()`. The M4.1
+contracts count code points explicitly, so contract and database agree.
+
+- **Correction (M4.1):** an earlier version of this section said this was "the same as the
+  Phase 2 display-name rules". It is not. The Phase 2 Zod schemas use `.max()`, which counts
+  UTF-16 code units, so those rules are stricter than the database for characters outside the
+  Basic Multilingual Plane, such as emoji. Phase 2 is unchanged.
+- The database enforces the same limits as CHECK constraints (M4.2).
 
 ## 6. Resource caps (proposed; justified; **not enforced before M4.3 approval**)
 
@@ -248,17 +254,54 @@ later phases) are outside Phase 4. Publishing moves to 8a.
 
 ## 10. Milestones
 
-| Milestone | Scope                                                                                           | Status                        |
-| --------- | ----------------------------------------------------------------------------------------------- | ----------------------------- |
-| M4.0      | Reconnaissance and source reconciliation                                                        | accepted                      |
-| D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                      |
-| Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step             |
-| M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | authorized                    |
-| M4.2      | Migration, RLS, grants, catalog                                                                 | not authorized (owner review) |
-| M4.3      | Module operations                                                                               | not authorized                |
-| M4.4      | Owner API, contract document, D-430 rule                                                        | not authorized                |
-| M4.5      | Adversarial suite                                                                               | not authorized                |
-| M4.6      | Closure candidate                                                                               | not authorized                |
+| Milestone | Scope                                                                                           | Status                                         |
+| --------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| M4.0      | Reconnaissance and source reconciliation                                                        | accepted                                       |
+| D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                                       |
+| Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                              |
+| M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | implemented; awaiting owner review (M4.1 gate) |
+| M4.2      | Migration, RLS, grants, catalog                                                                 | not authorized (owner review)                  |
+| M4.3      | Module operations                                                                               | not authorized                                 |
+| M4.4      | Owner API, contract document, D-430 rule                                                        | not authorized                                 |
+| M4.5      | Adversarial suite                                                                               | not authorized                                 |
+| M4.6      | Closure candidate                                                                               | not authorized                                 |
+
+## 10a. M4.1 log: contracts
+
+**Changes:** `packages/contracts/src/menu.ts` and `menu.test.ts` (28 tests), with an export added
+to `src/index.ts`.
+
+**Contents:**
+
+- the limits from §5, counted in code points;
+- name, description, short description and alt text rules (no control characters; descriptions
+  allow line feeds only);
+- the opaque media reference (no `/`, so never a URL);
+- money: integer minor units; `fixed` and `from` with an amount, `price_on_request` without;
+  `isValidAmountForCurrency` and `priceSchemaFor`; EUR and HUF, with HUF in whole forints;
+- the EU 14 allergen codes and four states;
+- localized text inputs: `draft` or `reviewed` only; `untranslated` exists only in reads;
+- strict request schemas for settings, menus, categories, items, availability, text, modifier
+  groups and options, archive and restore, reorder, and allergen confirmation;
+- the activity vocabulary, with outcome `succeeded` only;
+- domain error kinds mapped to existing P-108 codes, with the envelope unchanged.
+
+**Deliberately not included:**
+
+- any publish, public or customer contract;
+- delete;
+- bulk operations;
+- free-text tags;
+- category re-parenting. Moving a category under another parent is not a source-stated
+  operation, so categories are created with their parent; items may change category, per
+  Doc 04 §7.2.
+
+**Proof the tests guard the rules.** Four mutations were each caught, and each was reverted:
+
+- the name limit reduced to 80;
+- `/` allowed in media references;
+- the HUF whole-unit rule removed;
+- `.strict()` removed from allergen confirmation.
 
 ## 11. Consistency verification (Step 2, before any code)
 
