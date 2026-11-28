@@ -17,9 +17,11 @@ import type { ErrorCode } from './errors.js';
 
 export const MENU_LIMITS = {
   nameMax: 120,
-  shortDescriptionMax: 160,
+  /** 500, as approved by the owner (M4.1 review correction; never narrowed). */
+  shortDescriptionMax: 500,
   descriptionMax: 2000,
-  altTextMax: 250,
+  /** 500, as approved by the owner (M4.1 review correction; never narrowed). */
+  altTextMax: 500,
   mediaRefMax: 200,
   priceMinorMax: 99_999_999,
   priceDeltaMinorMax: 9_999_999,

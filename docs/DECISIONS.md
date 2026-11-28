@@ -1581,6 +1581,18 @@ decision with its source anchors. The full traceability matrix is in §9.
    application roles, not tamper-proof against the database owner's DDL or a superuser (plan §8,
    gap G-406).
 
+**M4.1 review (owner, 2026-11-28):**
+
+- **Correction:** short description and alt text allow **at most 500 characters** each, as
+  approved. The implemented 160 and 250 narrowed approved limits and are corrected
+  (plan §10b).
+- **Confirmed:**
+  - separate item and modifier-group operations (G-408 resolved);
+  - category re-parenting excluded from Phase 4: the parent is set on creation and moving it is
+    deferred, while moving an item to another category remains supported;
+  - expected-version concurrency for modifier groups and options;
+  - the character-counting documentation correction, with Phase 2 unchanged.
+
 **Suspended and retired tenants:** they cannot manage menu data; the established
 indistinguishable 404 applies.
 

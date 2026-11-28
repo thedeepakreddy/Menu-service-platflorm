@@ -141,19 +141,19 @@ descriptions of at most 2,000, and D-418 approved them. The revised plan's table
 menu, category, group and option names. That would have **reduced** an approved limit, so **all
 names use 1–120**. All other values are those of the approved revised plan.
 
-| Field                                                              | Limit                                                                                                |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Every name (menu, category, item, modifier group, modifier option) | 1–120 characters after trimming; not blank; no control characters                                    |
-| Short description                                                  | ≤ 160 characters; optional                                                                           |
-| Description                                                        | ≤ 2,000 characters; optional; line breaks allowed, other control characters not                      |
-| Alt text                                                           | ≤ 250 characters; required when a media reference is set                                             |
-| Media reference                                                    | Opaque token, 1–200 characters of `[A-Za-z0-9._:-]`; never a URL; never fetched                      |
-| Item price                                                         | Integer minor units 0 – 99,999,999 for `fixed` and `from`; none for `price_on_request`               |
-| Option price delta                                                 | Integer minor units −9,999,999 – 9,999,999                                                           |
-| Currency precision                                                 | The amount must be valid for the currency: whole forints for HUF (multiples of 100); EUR any integer |
-| Selection                                                          | `0 ≤ min_select ≤ max_select ≤ 30`; `required` ⇒ `min_select ≥ 1`                                    |
-| Options per group                                                  | 1–30 per group payload                                                                               |
-| Expected version                                                   | Integer ≥ 1                                                                                          |
+| Field                                                              | Limit                                                                                                            |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Every name (menu, category, item, modifier group, modifier option) | 1–120 characters after trimming; not blank; no control characters                                                |
+| Short description                                                  | ≤ 500 characters; optional (owner-approved; corrected at the M4.1 review from 160)                               |
+| Description                                                        | ≤ 2,000 characters; optional; line breaks allowed, other control characters not                                  |
+| Alt text                                                           | ≤ 500 characters; required when a media reference is set (owner-approved; corrected at the M4.1 review from 250) |
+| Media reference                                                    | Opaque token, 1–200 characters of `[A-Za-z0-9._:-]`; never a URL; never fetched                                  |
+| Item price                                                         | Integer minor units 0 – 99,999,999 for `fixed` and `from`; none for `price_on_request`                           |
+| Option price delta                                                 | Integer minor units −9,999,999 – 9,999,999                                                                       |
+| Currency precision                                                 | The amount must be valid for the currency: whole forints for HUF (multiples of 100); EUR any integer             |
+| Selection                                                          | `0 ≤ min_select ≤ max_select ≤ 30`; `required` ⇒ `min_select ≥ 1`                                                |
+| Options per group                                                  | 1–30 per group payload                                                                                           |
+| Expected version                                                   | Integer ≥ 1                                                                                                      |
 
 Character counts are Unicode code points, the unit of PostgreSQL's `length()`. The M4.1
 contracts count code points explicitly, so contract and database agree.
@@ -302,6 +302,28 @@ to `src/index.ts`.
 - `/` allowed in media references;
 - the HUF whole-unit rule removed;
 - `.strict()` removed from allergen confirmation.
+
+## 10b. M4.1 review (owner, 2026-11-28): corrections and confirmed decisions
+
+**Mandatory corrections, applied:**
+
+- **Short description and alt text: at most 500 characters each**, the values the owner states
+  were approved.
+  - The revised plan's table (B5) had proposed 160 and 250. Implementing those narrowed approved
+    limits, so they are corrected and not narrowed again.
+  - `MENU_LIMITS.shortDescriptionMax` and `altTextMax` are 500.
+  - Boundary tests accept 500 and reject 501, on each field schema, in code points, and inside
+    the item text payload.
+  - Mutation checks: narrowing either limit (to 160, or to 499) makes the tests fail.
+
+**Confirmed by the owner:**
+
+- **Separate item and modifier-group operations** are approved. G-408 is resolved.
+- **Category re-parenting is excluded from Phase 4.** A category's parent is set when it is
+  created; moving it to another parent is deferred. Moving an item to another category remains
+  supported.
+- **Expected-version concurrency for modifier groups and options** is approved.
+- **The character-counting correction** (§5) is accepted. Phase 2 behaviour is unchanged.
 
 ## 11. Consistency verification (Step 2, before any code)
 

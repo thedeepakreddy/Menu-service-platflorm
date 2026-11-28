@@ -17,6 +17,7 @@ import {
   createMenuSettingsRequestSchema,
   createModifierGroupRequestSchema,
   currencyCodeSchema,
+  altTextSchema,
   descriptionSchema,
   isValidAmountForCurrency,
   itemTextSchema,
@@ -28,6 +29,7 @@ import {
   priceSchemaFor,
   reorderRequestSchema,
   saveItemTextRequestSchema,
+  shortDescriptionSchema,
   textStateInputSchema,
   updateItemRequestSchema,
   updateMenuSettingsRequestSchema,
@@ -86,17 +88,29 @@ describe('limits (D-418/D-428; plan §5)', () => {
     expect(ok(descriptionSchema, 'x'.repeat(2001))).toBe(false);
   });
 
-  it('short descriptions ≤ 160 and alt text ≤ 250', () => {
+  it('short descriptions and alt text: at most 500 each (owner-approved; never narrowed)', () => {
+    expect(MENU_LIMITS.shortDescriptionMax).toBe(500);
+    expect(MENU_LIMITS.altTextMax).toBe(500);
     const t = (over: Record<string, unknown>) => ({
       locale: 'en',
       state: 'draft',
       name: 'x',
       ...over,
     });
-    expect(ok(itemTextSchema, t({ shortDescription: 'x'.repeat(160) }))).toBe(true);
-    expect(ok(itemTextSchema, t({ shortDescription: 'x'.repeat(161) }))).toBe(false);
-    expect(ok(itemTextSchema, t({ altText: 'x'.repeat(250) }))).toBe(true);
-    expect(ok(itemTextSchema, t({ altText: 'x'.repeat(251) }))).toBe(false);
+    for (const [field, schema] of [
+      ['shortDescription', shortDescriptionSchema],
+      ['altText', altTextSchema],
+    ] as const) {
+      // Boundary on the field schema itself …
+      expect(ok(schema, 'x'.repeat(500)), field).toBe(true);
+      expect(ok(schema, 'x'.repeat(501)), field).toBe(false);
+      // … counted in code points, like the database …
+      expect(ok(schema, '🍷'.repeat(500)), field).toBe(true);
+      expect(ok(schema, '🍷'.repeat(501)), field).toBe(false);
+      // … and inside the item text payload that carries it.
+      expect(ok(itemTextSchema, t({ [field]: 'x'.repeat(500) })), field).toBe(true);
+      expect(ok(itemTextSchema, t({ [field]: 'x'.repeat(501) })), field).toBe(false);
+    }
   });
 });
 
