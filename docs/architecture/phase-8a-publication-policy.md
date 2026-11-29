@@ -307,3 +307,63 @@ The immediate tenant key key-share-locks the tenant row, as the activity key doe
 - The entity-type CHECK adds `publication`.
 - Existing records stay valid (tested across the migration).
 - `MenuTx` still excludes `menu.published` (8a.2.3).
+
+## 10. Coherent reader and validation service (8a.2.2)
+
+Read only: no lock, no write, no route, no publishing transaction (8a.2.3).
+
+**Reader: `apps/api/src/modules/menu/publication-reader.ts`.**
+
+- **One statement** (`PUBLICATION_STATE_QUERY`): a single `SELECT json_build_object(...)` returning
+  - the tenant status and the menu settings;
+  - every menu (active and archived) with its categories, items, modifier groups, options, all
+    text records and allergen facts;
+  - for each fact, its latest `item_allergen_history` row, at microsecond precision;
+  - the fingerprint of the highest committed publication.
+- **Why one statement:** under READ COMMITTED it sees one snapshot (P-11). A test counts the
+  statements with a Kysely plugin (exactly 1). A concurrency test shows that a writer which
+  changes two tables in one transaction is never seen half-applied.
+- **No row multiplication:** each level is a correlated subquery aggregated with `json_agg`.
+- **Order:** the Phase 4 order (active by position, archived by creation, id), texts by locale,
+  facts by allergen.
+- **Isolation:** runs as the runtime role in the caller's `withTenant()` transaction. Forced RLS
+  applies, and every nested lookup also joins on `tenant_id`, because ids are unique per tenant
+  only (tested with an item id reused in another tenant). No SECURITY DEFINER, no new privilege,
+  and it does not touch provenance (which the runtime cannot read).
+- **Validation of the database output:** a strict schema validates the JSON, so an unexpected
+  shape fails closed. Times are converted to milliseconds by truncation, exactly as the pg driver
+  does for the Phase 4 views.
+- **Equivalence:** on settled data the reader's trees, settings and texts equal the M4.3 views
+  exactly (deep equality), and so do the validation, serialized bytes and fingerprint.
+
+**Validation service: `MenuService.validatePublication(actor)`** and
+`evaluatePublicationState(actor)`.
+
+- Same authorization as every menu read: READ COMMITTED, then the tenant and membership re-check.
+  Then the reader statement, then the unchanged 8a.1 `evaluatePublication`.
+- Returns the strict validation contract, deterministically. It writes nothing (tested: no
+  activity, publication or provenance row).
+- An unknown, suspended or non-member actor, or a revoked member, is refused as not found.
+
+**Policy addition (additive, no rule change).** `evaluatePublication` now also returns
+`allergenFacts`: the snapshot location of every published fact, from the same traversal that
+builds the snapshot. It is server-side only.
+
+**Provenance derivation (G-414): `publication-provenance.ts`.**
+
+- Pure. From one evaluation and the reader's fact sources of the same read, it derives one
+  provenance row per published fact, in snapshot order.
+- **Fails closed:** it returns problems and no rows when any of these occur:
+  - no snapshot;
+  - a missing source;
+  - a missing history row;
+  - a latest history row whose state, confirmer or microsecond time differs from the fact;
+  - a location whose snapshot entry differs;
+  - a duplicate fact;
+  - a row count different from the snapshot's fact count.
+- It inserts nothing: inserting the rows, and enforcing completeness in the publishing
+  transaction, is 8a.2.3.
+
+**Module structure.** The view types moved, unchanged, from `menu.service.ts` to `menu-views.ts`
+(re-exported by the service), so the policy and the reader do not import the service. The
+architecture rule rejects even type-only import cycles.

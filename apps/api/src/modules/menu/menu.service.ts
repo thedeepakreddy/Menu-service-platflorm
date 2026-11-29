@@ -42,6 +42,10 @@ import { MENU_CAPS } from './menu-caps.js';
 import { MenuDomainError, toMenuError } from './menu-errors.js';
 import { MenuTx, TABLES } from './menu-transaction.js';
 import type { ActivityEntry, LifecycleRow, Scope } from './menu-transaction.js';
+import { evaluatePublication } from './publication-policy.js';
+import type { PublicationEvaluation } from './publication-policy.js';
+import { readPublicationState } from './publication-reader.js';
+import type { PublicationState } from './publication-reader.js';
 
 /**
  * Who acts: the account from a verified owner session (never from a request body) and the
@@ -70,66 +74,27 @@ type GroupRow = LifecycleRow & {
 };
 type OptionRow = LifecycleRow & { group_id: string };
 
-export type TextRecord = {
-  locale: MenuLocale;
-  state: 'draft' | 'reviewed';
-  name: string;
-  version: number;
-};
-export type ItemTextRecord = TextRecord & {
-  shortDescription: string | null;
-  description: string | null;
-  altText: string | null;
-};
-type Lifecycle = {
-  id: string;
-  status: 'active' | 'archived';
-  position: number | null;
-  version: number;
-};
-
-export type MenuSettingsView = {
-  currency: CurrencyCode;
-  sourceLocale: MenuLocale;
-  version: number;
-};
-export type MenuSummary = Lifecycle & { texts: TextRecord[] };
-export type ModifierOptionView = Lifecycle & {
-  priceDeltaMinor: number;
-  availability: Availability;
-  texts: TextRecord[];
-};
-export type ModifierGroupView = Lifecycle & {
-  required: boolean;
-  minSelect: number;
-  maxSelect: number;
-  texts: TextRecord[];
-  options: ModifierOptionView[];
-};
-export type AllergenFact = {
-  allergen: AllergenCode;
-  state: AllergenState;
-  confirmedBy: string;
-  confirmedAt: Date;
-  version: number;
-};
-export type ItemView = Lifecycle & {
-  categoryId: string;
-  pricePresentation: PricePresentation;
-  priceMinor: number | null;
-  availability: Availability;
-  mediaRef: string | null;
-  flags: { featured: boolean; new: boolean; seasonal: boolean };
-  texts: ItemTextRecord[];
-  allergens: AllergenFact[];
-  modifierGroups: ModifierGroupView[];
-};
-export type CategoryView = Lifecycle & {
-  parentId: string | null;
-  texts: TextRecord[];
-  items: ItemView[];
-};
-export type MenuTree = Lifecycle & { texts: TextRecord[]; categories: CategoryView[] };
+import type {
+  ItemView,
+  Lifecycle,
+  MenuSettingsView,
+  MenuSummary,
+  MenuTree,
+  ModifierGroupView,
+  TextRecord,
+} from './menu-views.js';
+export type {
+  AllergenFact,
+  CategoryView,
+  ItemTextRecord,
+  ItemView,
+  MenuSettingsView,
+  MenuSummary,
+  MenuTree,
+  ModifierGroupView,
+  ModifierOptionView,
+  TextRecord,
+} from './menu-views.js';
 
 const ALT_TEXT_MESSAGE = 'alt text is required with a media reference';
 
@@ -1135,6 +1100,29 @@ export class MenuService {
   // ---------------------------------------------------------------------------------------------
   // Reads (tenant-scoped, for the owner API of M4.4; no public read path, D-402)
   // ---------------------------------------------------------------------------------------------
+
+  // ---------------------------------------------------------------------------------------------
+  // Publication validation (Phase 8a.2.2; P-3, P-8, P-11). Read only: no lock, no write, no route.
+  // ---------------------------------------------------------------------------------------------
+
+  /**
+   * Validates the tenant's current state for publication: the coherent single-statement read
+   * (`publication-reader.ts`) evaluated by the 8a.1 policy. Same authorization as every menu
+   * read (active member of an active tenant, re-checked in the transaction).
+   */
+  async validatePublication(actor: MenuActor): Promise<PublicationEvaluation['validation']> {
+    return (await this.evaluatePublicationState(actor)).evaluation.validation;
+  }
+
+  /** The coherent state and its evaluation, for validation and (8a.2.3) publishing. */
+  async evaluatePublicationState(
+    actor: MenuActor,
+  ): Promise<{ state: PublicationState; evaluation: PublicationEvaluation }> {
+    return this.read(actor, async (tx) => {
+      const state = await readPublicationState(tx.trx);
+      return { state, evaluation: evaluatePublication(state.input) };
+    });
+  }
 
   async getSettings(actor: MenuActor): Promise<MenuSettingsView | undefined> {
     return this.read(actor, async (tx) => {

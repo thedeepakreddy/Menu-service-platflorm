@@ -10,6 +10,7 @@ import {
   PUBLICATION_SCHEMA_VERSION,
 } from '@platform/contracts';
 import type {
+  AllergenCode,
   MenuLocale,
   PublicationEntityType,
   PublicationFinding,
@@ -27,7 +28,7 @@ import type {
   ModifierGroupView,
   ModifierOptionView,
   TextRecord,
-} from './menu.service.js';
+} from './menu-views.js';
 
 /**
  * Phase 8a.1 — the publication validation policy (owner decisions P-1, P-4 – P-9, P-12, P-16).
@@ -54,6 +55,25 @@ export type PublicationEvaluation = {
   readonly snapshot: PublicationSnapshot | null;
   /** The canonical serialization that is measured, fingerprinted and would be stored. */
   readonly serialized: string | null;
+  /**
+   * Where each published allergen fact sits in the snapshot, with its source record (8a.2.2,
+   * G-414). Built by the same traversal as the snapshot, in snapshot order. Empty without
+   * settings (no snapshot). Server-side only: never part of the snapshot or any response.
+   */
+  readonly allergenFacts: readonly PublishedAllergenFact[];
+};
+
+/** Snapshot location: `menus[m].categories[c]` (`.subcategories[s]` if not null) `.items[i]`. */
+export type SnapshotItemLocation = {
+  readonly menuIndex: number;
+  readonly categoryIndex: number;
+  readonly subcategoryIndex: number | null;
+  readonly itemIndex: number;
+};
+
+export type PublishedAllergenFact = SnapshotItemLocation & {
+  readonly itemId: string;
+  readonly allergen: AllergenCode;
 };
 
 type Lifecycle = { id: string; status: 'active' | 'archived'; position: number | null };
@@ -213,7 +233,9 @@ export function evaluatePublication(input: PublicationInput): PublicationEvaluat
     };
   };
 
-  const item = (i: ItemView) => {
+  const allergenFacts: PublishedAllergenFact[] = [];
+
+  const item = (i: ItemView, location: SnapshotItemLocation) => {
     activeItems += 1;
     checkTexts('item', i.id, i.texts);
     // G-413.4: the image is checked in each locale whose text record the snapshot carries. No
@@ -240,33 +262,36 @@ export function evaluatePublication(input: PublicationInput): PublicationEvaluat
       flags: { featured: i.flags.featured, new: i.flags.new, seasonal: i.flags.seasonal },
       allergens: ALLERGEN_CODES.flatMap((code) => {
         const fact = facts.get(code);
-        return fact === undefined
-          ? []
-          : [{ allergen: code, state: fact.state, confirmedAt: fact.confirmedAt.toISOString() }];
+        if (fact === undefined) return [];
+        allergenFacts.push({ ...location, itemId: i.id, allergen: code });
+        return [{ allergen: code, state: fact.state, confirmedAt: fact.confirmedAt.toISOString() }];
       }),
       modifierGroups: groups.map(group),
     };
   };
 
-  const categoryItems = (c: CategoryView) => {
+  const categoryItems = (c: CategoryView, at: Omit<SnapshotItemLocation, 'itemIndex'>) => {
     checkTexts('category', c.id, c.texts);
     const items = activeInOrder(c.items);
     excluded += excludedOf(c.items, items);
-    return { texts: nameTexts(c.texts), items: items.map(item) };
+    return {
+      texts: nameTexts(c.texts),
+      items: items.map((i, itemIndex) => item(i, { ...at, itemIndex })),
+    };
   };
 
   const menus = activeInOrder(input.menus);
   excluded += excludedOf(input.menus, menus);
-  const snapshotMenus = menus.map((m) => {
+  const snapshotMenus = menus.map((m, menuIndex) => {
     checkTexts('menu', m.id, m.texts);
     const top = activeInOrder(m.categories.filter((c) => c.parentId === null));
     const included: CategoryView[] = [...top];
-    const categories = top.map((c) => {
-      const own = categoryItems(c);
+    const categories = top.map((c, categoryIndex) => {
+      const own = categoryItems(c, { menuIndex, categoryIndex, subcategoryIndex: null });
       const subs = activeInOrder(m.categories.filter((s) => s.parentId === c.id));
       included.push(...subs);
-      const subcategories = subs.map((s) => {
-        const sub = categoryItems(s);
+      const subcategories = subs.map((s, subcategoryIndex) => {
+        const sub = categoryItems(s, { menuIndex, categoryIndex, subcategoryIndex });
         if (sub.items.length === 0) findings.at('empty_category', 'category', s.id);
         return sub;
       });
@@ -345,5 +370,6 @@ export function evaluatePublication(input: PublicationInput): PublicationEvaluat
     },
     snapshot,
     serialized,
+    allergenFacts: snapshot === null ? [] : allergenFacts,
   };
 }

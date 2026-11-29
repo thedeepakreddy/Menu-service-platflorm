@@ -85,6 +85,8 @@ them, the documents in `docs/` win and this file should be corrected.
   foreign key into an append-only table: the referenced table's owner would need UPDATE, which
   `app_owner` must not have (D-035). Use a SECURITY INVOKER integrity trigger instead, as 0010
   does (D-046). The database checks the snapshot's size, item count and SHA-256 fingerprint.
+  The publication state is read by ONE statement (`publication-reader.ts`, 8a.2.2): never
+  assemble it from the multi-statement Phase 4 reads, which are not one snapshot.
 - **Owner menu API (Phase 4 M4.4).** The canonical route contract is
   `docs/architecture/menu-owner-api.md`. The controller stays thin: no database access, no domain
   rule. The account comes from the session, the tenant from `:slug`. Routes outside that

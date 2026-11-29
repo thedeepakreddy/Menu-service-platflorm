@@ -982,8 +982,25 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 | 8a.1      | Contracts and validation policy (no persistence, no routes) | `f78c085`, CI #52                     | implemented; reviewed (G-413) |
 | 8a.1-R    | G-413 review amendments and verification                    | `eb486cd`, CI #53                     | implemented; accepted         |
 | 8a.2.0    | Persistence design and schema preflight (read-only)         | —                                     | decided by the owner (D-046)  |
-| 8a.2.1    | Publication persistence schema (migration 0010)             | this change (CI reported at the gate) | implemented; awaiting review  |
-| 8a.2.2+   | Coherent reader, publishing transaction, verification       | —                                     | **not authorized**            |
+| 8a.2.1    | Publication persistence schema (migration 0010)             | `54002b1`, CI #54                     | implemented; accepted         |
+| 8a.2.2    | Coherent reader and validation service (read only)          | this change (CI reported at the gate) | implemented; awaiting review  |
+| 8a.2.3+   | Publishing transaction, verification                        | —                                     | **not authorized**            |
+
+**8a.2.2 local verification** (this session, on the 8a.2.2 tree; details:
+[policy §10](architecture/phase-8a-publication-policy.md)):
+
+| Gate                | Result                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `pnpm format:check` | pass                                                                                                               |
+| `pnpm lint`         | pass (zero warnings)                                                                                               |
+| `pnpm typecheck`    | pass                                                                                                               |
+| `pnpm test`         | 704 passed (79 + 229 + 300 + 96; +10 provenance derivation)                                                        |
+| `pnpm test:db`      | 532 passed (was 512; +20 reader and validation service)                                                            |
+| `pnpm arch`         | 0 violations                                                                                                       |
+| `pnpm build`        | pass                                                                                                               |
+| `pnpm test:e2e`     | 216 passed                                                                                                         |
+| Mutation checks     | 26 of 28 caught; 2 equivalent under forced RLS (the reader's explicit `tenant_id` joins, kept as defence in depth) |
+| Specification PDFs  | unchanged                                                                                                          |
 
 **8a.2.1 local verification** (this session, on the 8a.2.1 tree; details:
 [policy §9](architecture/phase-8a-publication-policy.md), decisions: D-046):
