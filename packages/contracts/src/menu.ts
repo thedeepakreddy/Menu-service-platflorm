@@ -409,6 +409,9 @@ export const MENU_ACTIVITY_ACTIONS = [
   'modifier_option.restored',
   'modifier_options.reordered',
   'allergen.confirmed',
+  // Phase 8a.1 amendment (owner, P-17): a successful publication. The database CHECK accepting
+  // it is migration work reserved for 8a.2; until then no code may record it.
+  'menu.published',
 ] as const;
 export const menuActivityActionSchema = z.enum(MENU_ACTIVITY_ACTIONS);
 /** Only successful changes are recorded (D-427); refusals appear in request logs. */

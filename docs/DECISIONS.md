@@ -1708,3 +1708,55 @@ reason, the impacted phases and criteria, and a decision-log record.
 - SEQ-3 is resolved ([`architecture/phase-mapping.md`](architecture/phase-mapping.md)).
 
 **The specification PDFs are not modified.** This record amends execution order only.
+
+## D-045
+
+**Title:** Phase 8a publication policy. Owner decisions P-1 – P-18 and the 8a.1 scope.
+**Status:** approved (owner), 2026-11-29, in the Phase 8a.1 authorization after the 8a.0
+preflight. Implementation choices listed below are **proposed**, awaiting review (G-413).
+**Authority:** Doc 04 §15 (lifecycle; blocking, warning and informational validation; latest
+published version served; no partial publication), Doc 05 §13 Phase 8, D-044.
+
+**Decisions (owner):**
+
+| ID    | Decision                                                                                                                                           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-1   | One tenant-wide publication covering all active menus                                                                                              |
+| P-2   | Validate, publish and read-only history; no preview, unpublish or rollback                                                                         |
+| P-3   | Separate validation and publishing-operation contracts                                                                                             |
+| P-4   | Source-locale text is required; missing other translations are warnings                                                                            |
+| P-5   | Draft text may publish; its state is preserved                                                                                                     |
+| P-6   | Verified allergen facts are preserved in the snapshot design; public display gated until G-401 is resolved                                         |
+| P-7   | No tenant safety policy; unconfirmed safety facts are warnings, not certification                                                                  |
+| P-8   | Blocking, warning and informational levels with fixed codes                                                                                        |
+| P-9   | Immutable JSON snapshot with fingerprint, schema version, actor and timestamp                                                                      |
+| P-10  | The highest successfully committed sequence is active; no pointer table                                                                            |
+| P-11  | Single-statement coherent snapshot; READ COMMITTED; existing tenant lock; per-tenant publication lock; unique sequence; stale fingerprint rejected |
+| P-12  | Publishing the active fingerprint is idempotent (200, no new row)                                                                                  |
+| P-13  | Tenant slug public URL; no internal UUID exposure; G-404 deferred                                                                                  |
+| P-14  | Identical 404 for unknown, suspended and never-published tenants; existing public rate limit; restricted runtime role                              |
+| P-15  | `no-store`, no shared cache                                                                                                                        |
+| P-16  | At most 5,000 active items and 4 MiB serialized snapshot per publication; both blockers; exact UTF-8 bytes; deterministic                          |
+| P-17  | `menu.published` added to the activity vocabulary by contract amendment in 8a.1; the database CHECK migration is 8a.2                              |
+| P-18  | All publications retained, none deleted; G-402 stays open                                                                                          |
+| G-411 | Menu reorder and item availability routes deferred; not implemented                                                                                |
+
+**8a.1 scope:** contracts, finding codes, the deterministic validator, output bounds, locale and
+review-state rules, the fingerprint contract, size and count validation, the activity vocabulary
+amendment, tests and governance records. Excluded: any migration or persistence, the publishing
+transaction, routes, the public resolver, and everything outside publishing.
+
+**Implementation choices (proposed, G-413):**
+
+- `maxFindings` = 200, with complete totals and a `truncated` flag.
+- Snapshot allergen facts: `{ allergen, state, confirmedAt }`. The confirmer's account id is
+  omitted (P-13).
+- `selection_unsatisfiable`: fewer active options than `minSelect`, or `maxSelect < minSelect`.
+  Availability is not counted.
+- `media_alt_text_missing`: for every present locale of an item with media.
+- `empty_category`: for categories only.
+- Publishing refusal kinds: `publication_blocked` (422) and `fingerprint_stale` (409). They are
+  kept apart from `MENU_ERROR_KINDS` until the operation exists.
+
+Details: [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md).
+**The specification PDFs are not modified.**

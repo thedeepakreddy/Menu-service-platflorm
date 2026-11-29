@@ -28,7 +28,8 @@ import { MenuDomainError } from './menu-errors.js';
  *    in one scope are serialised and cannot break positions, caps or the parent/child rules.
  */
 export type ActivityEntry = {
-  action: (typeof MENU_ACTIVITY_ACTIONS)[number];
+  /** `menu.published` is in the contract (P-17) but not in the database CHECK until 8a.2. */
+  action: Exclude<(typeof MENU_ACTIVITY_ACTIONS)[number], 'menu.published'>;
   entityType: EntityType;
   entityId: string;
 };

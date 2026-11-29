@@ -391,7 +391,9 @@ describe('ordering, lifecycle and settings (D-406, D-414, D-415, D-423)', () => 
 describe('activity and errors (D-416, D-417, D-427)', () => {
   it('activity actions form a closed vocabulary', () => {
     expect(ok(menuActivityActionSchema, 'allergen.confirmed')).toBe(true);
-    expect(ok(menuActivityActionSchema, 'menu.published')).toBe(false); // no publishing in Phase 4
+    expect(ok(menuActivityActionSchema, 'menu.published')).toBe(true); // P-17 amendment (8a.1)
+    expect(ok(menuActivityActionSchema, 'menu.unpublished')).toBe(false); // no unpublish (P-2)
+    expect(ok(menuActivityActionSchema, 'menu.rolled_back')).toBe(false); // no rollback (P-2)
     expect(ok(menuActivityActionSchema, 'menu.deleted')).toBe(false); // no hard deletion
   });
 

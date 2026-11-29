@@ -4,7 +4,7 @@ Implementation status is established only by inspected repository state and exec
 (Doc 05 §1, §3). Planning documents are not evidence. Phase order is governed by Document 05
 ([D-001](DECISIONS.md#d-001)).
 
-_Last updated: 2026-11-28_
+_Last updated: 2026-11-29_
 
 ## Phase ledger
 
@@ -18,7 +18,7 @@ _Last updated: 2026-11-28_
 | 5     | Customer experience                      | not started; **not authorized**. Follows Phase 8a under the S-C amendment (D-044)                                                                                                                                                                                    | —                                                                                                              |
 | 6     | Owner workspace                          | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
 | 7     | QR & promotions                          | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
-| 8     | Publishing & analytics                   | split by D-044: **8a publishing core** follows Phase 4, needs its own gate, not authorized, not started; **8b analytics** keeps this position, not started                                                                                                           | [`architecture/phase-mapping.md`](architecture/phase-mapping.md)                                               |
+| 8     | Publishing & analytics                   | split by D-044: **8a publishing core** in progress — 8a.0 preflight done; **8a.1 contracts and validation policy implemented, awaiting owner review** (D-045); 8a.2 not authorized. **8b analytics** keeps this position, not started                                | [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md)                   |
 | 9     | Progressive AI & integrations            | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
 | 10    | Release hardening                        | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
 
@@ -973,3 +973,43 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
   - G-14.
 - **Not production-ready:** PP-01 – PP-11 stay open. There is no independent review (PP-10).
 - **Not authorized:** Phase 8a (next under D-044), Phase 5, merge, deployment, release and provisioning.
+
+## Phase 8a — Publishing core: progress ledger
+
+| Milestone | Scope                                                       | Commit / CI                           | Status                       |
+| --------- | ----------------------------------------------------------- | ------------------------------------- | ---------------------------- |
+| 8a.0      | Read-only preflight (findings C-1 – C-9)                    | —                                     | decided by the owner (D-045) |
+| 8a.1      | Contracts and validation policy (no persistence, no routes) | this change (CI reported at the gate) | implemented; awaiting review |
+| 8a.2      | Persistence and the publishing transaction                  | —                                     | **not authorized**           |
+
+**8a.1 implementation ledger** (details:
+[phase-8a-publication-policy](architecture/phase-8a-publication-policy.md)):
+
+| Requirement                                                          | Code paths                                                                              | Tests                                     | Status      |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------- | ----------- |
+| Publication, validation and snapshot contracts (P-2, P-3, P-9, P-13) | `packages/contracts/src/publication.ts`                                                 | `publication.test.ts`                     | implemented |
+| Levels and fixed finding codes (P-8)                                 | `publication.ts`                                                                        | `publication.test.ts`                     | implemented |
+| Deterministic validator, bounded findings (P-4 – P-8)                | `apps/api/src/modules/menu/publication-policy.ts`                                       | `publication-policy.test.ts`              | implemented |
+| Canonical serialization and fingerprint (P-9, P-12)                  | `publication-policy.ts`                                                                 | `publication-policy.test.ts`              | implemented |
+| Item-count and UTF-8 byte limits (P-16)                              | `publication-policy.ts`; `PUBLICATION_LIMITS`                                           | `publication-policy.test.ts` (boundaries) | implemented |
+| `menu.published` vocabulary amendment (P-17)                         | `packages/contracts/src/menu.ts`; `menu-transaction.ts` (excluded from `ActivityEntry`) | `menu.test.ts`                            | implemented |
+
+**8a.1 local verification** (this session, on the 8a.1 tree):
+
+| Gate                | Result                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                          |
+| `pnpm lint`         | pass (zero warnings)                                                                          |
+| `pnpm typecheck`    | pass                                                                                          |
+| `pnpm test`         | 675 passed (77 + 229 + 273 + 96; was 622: +17 contracts, +36 policy)                          |
+| `pnpm test:db`      | 446 passed (unchanged)                                                                        |
+| `pnpm arch`         | 0 violations (220 modules)                                                                    |
+| `pnpm build`        | pass                                                                                          |
+| `pnpm test:e2e`     | 216 passed                                                                                    |
+| Mutation checks     | 33 of 33 caught (28 validator, 5 contract), after one known-answer fingerprint test was added |
+| Specification PDFs  | unchanged                                                                                     |
+
+- **Open:** G-401 (legal gate; no customer display), G-402, G-404, G-406, G-411 (deferred),
+  G-412, G-413 and PP-01 – PP-11.
+- **Not production-ready.**
+- **Not authorized:** 8a.2, Phase 5, merge, deployment, release and provisioning.
