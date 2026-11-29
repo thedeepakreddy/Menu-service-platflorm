@@ -853,15 +853,16 @@ including open owner decisions OD-1 and OD-2.
 
 ## Phase 4 — Menu domain: progress ledger
 
-| Milestone | Scope                                                   | Commit / CI                                                               | Status                        |
-| --------- | ------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------- |
-| M4.0      | Reconnaissance and source reconciliation                | —                                                                         | accepted                      |
-| D-420     | Governance and configuration step                       | `7a95dac`, CI #41                                                         | accepted                      |
-| Records   | Governance reconciliation (D-043, D-044, plan)          | `a666081`, CI #42                                                         | done                          |
-| M4.1      | Contracts (`packages/contracts/src/menu.ts`)            | `032a0ed` CI #43; `eb993f4` CI #44                                        | accepted (closure: `eb993f4`) |
-| M4.2      | Migration 0008, RLS, grants, catalog, schema tests      | `fa25238`, CI #45                                                         | accepted                      |
-| M4.3      | Menu services, transactional operations, migration 0009 | `23ed521`, CI #46 (attempt 2; attempt-1 flake fixed in `f59f53c`, CI #47) | accepted                      |
-| M4.4      | Owner API, contract document, D-430 rule                | this change (CI reported at the gate)                                     | implemented; awaiting review  |
+| Milestone | Scope                                                           | Commit / CI                                                               | Status                                 |
+| --------- | --------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------- |
+| M4.0      | Reconnaissance and source reconciliation                        | —                                                                         | accepted                               |
+| D-420     | Governance and configuration step                               | `7a95dac`, CI #41                                                         | accepted                               |
+| Records   | Governance reconciliation (D-043, D-044, plan)                  | `a666081`, CI #42                                                         | done                                   |
+| M4.1      | Contracts (`packages/contracts/src/menu.ts`)                    | `032a0ed` CI #43; `eb993f4` CI #44                                        | accepted (closure: `eb993f4`)          |
+| M4.2      | Migration 0008, RLS, grants, catalog, schema tests              | `fa25238`, CI #45                                                         | accepted                               |
+| M4.3      | Menu services, transactional operations, migration 0009         | `23ed521`, CI #46 (attempt 2; attempt-1 flake fixed in `f59f53c`, CI #47) | accepted                               |
+| M4.4      | Owner API, contract document, D-430 rule                        | `584d00f` CI #48; follow-up `f8e9c99` CI #49                              | implemented; under review              |
+| M4.5      | Adversarial verification (verification only; no product change) | this change (CI reported at the gate)                                     | verification complete; awaiting review |
 
 **M4.2 implementation ledger** (details: [phase-4-plan §10c](architecture/phase-4-plan.md)):
 
@@ -941,3 +942,16 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 | `pnpm test:e2e`     | 216 passed                                                                                                                                                 |
 | Mutation checks     | 7 of 8 caught at M4.4. The survivor was **not** equivalent: a GET-body identity test was missing. The follow-up test now detects it (plan §10e correction) |
 | Specification PDFs  | unchanged                                                                                                                                                  |
+
+**M4.5 adversarial verification** (report:
+[`audit/phase-4-m4.5-verification.md`](audit/phase-4-m4.5-verification.md)):
+
+- **Baseline:** `f8e9c99`. Verification only; temporary tests, mutations and probes were all removed.
+- **Findings:** none critical, high or medium.
+  - **F-01 (low):** test gap for allergen-confirmer provenance with a revoked member; mutant K9 survived the committed
+    suites. Optional test-only follow-up.
+  - **F-02 – F-04:** informational.
+- **Mutations:** 9; 8 detected by the committed suites, 1 (K9) only by a temporary scenario.
+- **Gates on the clean tree:** format, lint, typecheck and build pass; unit tests 622; `test:db` 446; arch 0 violations;
+  e2e 216.
+- **Not started:** M4.6.
