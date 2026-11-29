@@ -9,10 +9,12 @@
 - M4.1 (contracts) is accepted: `eb993f4`, CI #44 (owner, 2026-11-28).
 - M4.2 (database schema, migration and tenant isolation, §10c) is accepted: `fa25238`, CI #45
   (owner, 2026-11-28).
-- **Authorized:** **M4.3 only** (domain services and transactional operations; §10d), with the
-  owner's final decisions Q1 – Q4 and the contract amendment (2026-11-28).
+- M4.3 (domain services and transactional operations, §10d) is accepted: `23ed521`, CI #46
+  (owner, 2026-11-29).
+- **Authorized:** **M4.4 only** (the owner API; §10e and
+  [menu-owner-api.md](menu-owner-api.md)), under the owner's M4.4 authorization (2026-11-29).
 - **Not authorized:**
-  - M4.4 onward, each of which needs the owner's review of the previous milestone;
+  - M4.5 onward, each of which needs the owner's review of the previous milestone;
   - Phase 8a and Phase 5;
   - merge, deployment, release and provisioning.
 
@@ -301,6 +303,28 @@ later phases) are outside Phase 4. Publishing moves to 8a.
 | SRC-419 | Domain errors mapped to P-108 codes (with the amendment)                     | E; contracts test                           |
 | SRC-421 | One transaction per operation; rollback of multi-statement failures          | S rollback                                  |
 
+**M4.4 (owner API) coverage.** Routes in [menu-owner-api.md](menu-owner-api.md); tests in
+`menu-owner-api.db.test.ts` (A) and `tests/architecture/boundaries.test.ts` (D).
+
+| ID      | M4.4 implementation                                                              | Tests                                  |
+| ------- | -------------------------------------------------------------------------------- | -------------------------------------- |
+| SRC-401 | Category create, texts, archive, restore, reorder (both levels)                  | A menus/categories; A reorders         |
+| SRC-403 | Archive and restore routes; no delete route                                      | A omitted routes; A archive/restore    |
+| SRC-404 | Item create, update, reassignment, texts, archive, restore                       | A items                                |
+| SRC-405 | Price inputs via M4.1 schemas; precision and currency errors mapped              | A 400 and 422 cases                    |
+| SRC-406 | Settings `PUT` create and update; currency lock                                  | A settings                             |
+| SRC-407 | Group and option routes; selection rules                                         | A groups/options; A 422                |
+| SRC-408 | Option availability; item availability recorded as G-411                         | A groups/options                       |
+| SRC-409 | Allergen confirmation route; session confirmer; history by the database          | A spoofing; A tree read                |
+| SRC-412 | Reorder routes, 204                                                              | A reorders; A 409                      |
+| SRC-414 | Text routes per locale; both locales in reads, `untranslated` when missing       | A localization; A 400 locale cases     |
+| SRC-415 | No public route; omitted routes absent; D-430 rule                               | A omitted routes; D                    |
+| SRC-416 | OwnerGuard on every route; tenant only from the slug; lifecycle and cross-tenant | A authentication; A tenant; A spoofing |
+| SRC-417 | `expectedVersion` passed through; 409                                            | A 409                                  |
+| SRC-418 | Activity by the session account for API writes                                   | A activity                             |
+| SRC-419 | Error envelope and status mapping                                                | A errors (400, 404, 409, 422, 500)     |
+| SRC-420 | D-430 module rule in CI                                                          | D; `pnpm arch`                         |
+
 ## 10. Milestones
 
 | Milestone | Scope                                                                                           | Status                                                |
@@ -310,8 +334,8 @@ later phases) are outside Phase 4. Publishing moves to 8a.
 | Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                                     |
 | M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | accepted (`eb993f4`, CI #44)                          |
 | M4.2      | Migration, RLS, grants, catalog                                                                 | accepted (`fa25238`, CI #45)                          |
-| M4.3      | Module operations                                                                               | implemented (§10d); awaiting owner review (M4.3 gate) |
-| M4.4      | Owner API, contract document, D-430 rule                                                        | not authorized                                        |
+| M4.3      | Module operations                                                                               | accepted (`23ed521`, CI #46)                          |
+| M4.4      | Owner API, contract document, D-430 rule                                                        | implemented (§10e); awaiting owner review (M4.4 gate) |
 | M4.5      | Adversarial suite                                                                               | not authorized                                        |
 | M4.6      | Closure candidate                                                                               | not authorized                                        |
 
@@ -702,6 +726,103 @@ A failure anywhere rolls everything back, activity records included.
 | Parent lock on item create replaced by a read | 2             |
 | Reorder exact-set check removed               | 2             |
 | Menu-list advisory lock removed               | 1             |
+
+## 10e. M4.4 log: owner API
+
+**Authority:** the owner's M4.4 authorization (2026-11-29). It fixes:
+
+- the route set;
+- settings `PUT` for both create (201) and update (200);
+- responses as serialized M4.3 views, with `packages/contracts` unchanged;
+- both locales in every read, with missing ones `untranslated`;
+- the explicit route omissions.
+
+**Delivered:**
+
+- **Contract:** [menu-owner-api.md](menu-owner-api.md), the canonical route table (33 routes),
+  bodies, responses, status codes, errors, locales and omissions.
+- **Controller:** `apps/api/src/modules/menu/menu-owner.controller.ts`. A thin boundary over
+  MenuService:
+  - the account comes from the owner session, the tenant from the `:slug` path;
+  - no database access, domain rule or transaction;
+  - menu errors are turned into the existing envelope through the global filter.
+- **Registration:** `MenuModule` declares the controller, and `create-app.ts` imports it. That
+  is the composition-root exception of D-430.
+- **D-430 rule:** `menu-module-composition-root-only` (dependency-cruiser) with its fixture tree.
+  - **Reported:** another module (value, type-only and dynamic imports), the bootstrap entry,
+    and a test helper outside the module.
+  - **Not reported:** `create-app.ts`, the module's own test, and the similarly named
+    `menuboard` module.
+  - Which menu file `create-app.ts` may import (`index.ts` only) stays enforced by
+    `api-module-entry-only`.
+
+**Reconciliation of the authorized route list with M4.3** (recorded as deviations for review):
+
+1. **Added:** `PUT menus/:id/texts/:locale`, because the authorization requires menu texts
+   through the existing text-route structure.
+2. **`GET menus/:id/categories`** returns exactly the menu tree's `categories`. There is no
+   alternate read model.
+3. **`PATCH categories/:id`** is not implemented: the authorization allows it only for existing
+   M4.3 category update capabilities, and there are none.
+4. **Menu reorder and item availability:** M4.3 implements them, but they are not in the
+   authorized route set. They are **not exposed**, and are recorded for decision as G-411.
+   Option availability is exposed through `PATCH modifier-options/:id`, as in its contract.
+5. **Allergen route:** `PUT items/:id/allergens/:code`, from the revised plan. It returns 200
+   `{ version }` for both first and later confirmations, because it is a `PUT` upsert and the
+   service returns a version only.
+6. **Group creation** returns the service's `{ id, version, options }`, where `options` are the
+   new option ids.
+7. **`GET menu/settings` before creation is 404.**
+
+**Verified in tests** (`menu-owner-api.db.test.ts`, 93 tests; the real application over HTTP,
+real owner sessions, PostgreSQL as the restricted runtime role):
+
+- **Every route** is registered and refuses, with 401, a request without a session, without the
+  BFF credential, with a forged session or with an operator session.
+- **Omitted routes** do not exist (404), and the controller source has no database access.
+- **Not found, with nothing written:** an unknown or malformed slug, a non-member, a revoked
+  membership, a suspended or retired tenant, and another tenant's ids on the attacker's own
+  slug, across reads and writes.
+- **Spoofing:**
+  - a tenant id in a body is refused (400), and in a query string refused (400);
+  - tenant headers are ignored: the menu is created in the session's own tenant;
+  - account fields (`accountId`, `actor`, `confirmedBy`, …) are refused (400);
+  - the confirmer and the activity actor are the session's account.
+- **Settings create and update discrimination;** the currency lock (422).
+- **End to end through the API:** the full tree in both locales, with `untranslated` and no
+  fabricated text. Archive and restore return 200 with versions; reorders, including the
+  second-level `parentId` case, return 204 with no body. Also item update and reassignment,
+  group and option operations, texts and activity.
+- **400 cases:** 26 malformed bodies, locales, queries and values.
+- **404:** malformed ids.
+- **409:** version and position conflicts.
+- **422:** `active_children`, `archived_parent`, `limit_reached`, `currency_precision`,
+  `currency_not_set`, `alt_text_required`, selection rules.
+- **500:** a real permission failure gives the generic envelope with no detail, and the write
+  rolls back.
+- **Rate limit:** the existing owner limit gives 429 on menu routes.
+- **D-430:** the fixture tests (3), and a real-tree probe (a tenancy file importing the menu
+  module) failed `pnpm arch`; the probe was then removed.
+
+**Mutation checks** (each made temporarily, the API tests run, then reverted):
+
+| Change                                        | Failing tests               |
+| --------------------------------------------- | --------------------------- |
+| `OwnerGuard` removed                          | 92                          |
+| Path-locale check removed                     | 1                           |
+| Query-string check removed                    | 1                           |
+| Settings `PUT` always creates                 | 2                           |
+| Missing locales not filled as `untranslated`  | 1                           |
+| 409 mapping removed                           | 2                           |
+| Reorder returns 200 with a body               | 1                           |
+| Account read from the body before the session | **0, an equivalent mutant** |
+
+The last survives because every body passes a strict M4.1 schema before use, so a body carrying
+an account field is refused with 400 either way. Tests for that refusal (four field names) were
+added.
+
+**Not done (out of scope):** M4.5 (the adversarial milestone) and M4.6 (closure). No public
+route, publishing, UI or other excluded feature.
 
 ## 11. Consistency verification (Step 2, before any code)
 

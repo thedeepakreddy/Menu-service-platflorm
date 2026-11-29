@@ -158,6 +158,20 @@ module.exports = {
       },
     },
     {
+      name: 'menu-module-composition-root-only',
+      severity: 'error',
+      comment:
+        'D-430 (Phase 4, M4.4): nothing outside apps/api/src/modules/menu/ may import the menu ' +
+        'module, not even its index.ts, except the composition root apps/api/src/create-app.ts, ' +
+        'which registers it. Tests inside the module are allowed. (Which menu file create-app.ts ' +
+        'may import, index.ts only, is enforced by api-module-entry-only.)',
+      from: {
+        path: '^(apps|packages|tests)/',
+        pathNot: ['^apps/api/src/modules/menu/', '^apps/api/src/create-app\\.ts$'],
+      },
+      to: { path: '^apps/api/src/modules/menu/' },
+    },
+    {
       name: 'not-to-unresolvable',
       severity: 'error',
       comment: 'Every import must resolve.',

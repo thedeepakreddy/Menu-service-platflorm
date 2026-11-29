@@ -20,6 +20,7 @@ import {
   IdentityModule,
 } from './modules/identity/index.js';
 import type { IdentityConfig } from './modules/identity/index.js';
+import { MenuModule } from './modules/menu/index.js';
 import { OperatorTenantsModule } from './modules/operator-tenants/index.js';
 import { TenancyModule } from './modules/tenancy/index.js';
 import { JsonLogger } from './logging/json-logger.js';
@@ -105,6 +106,8 @@ function rootWithDatabase(
       root,
       TenancyModule,
       OperatorTenantsModule,
+      // The only import of the menu module (D-430): registration by the composition root.
+      MenuModule,
     ],
   })
   class RootWithDatabase {}

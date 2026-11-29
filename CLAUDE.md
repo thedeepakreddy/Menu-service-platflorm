@@ -79,6 +79,10 @@ them, the documents in `docs/` win and this file should be corrected.
   functions that change tenant or membership status must lock the tenant row `FOR UPDATE`
   first; a test enforces this. Caps are in `menu-caps.ts` (owner-approved values). See
   `docs/architecture/phase-4-plan.md` §10d.
+- **Owner menu API (Phase 4 M4.4).** The canonical route contract is
+  `docs/architecture/menu-owner-api.md`. The controller stays thin: no database access, no domain
+  rule. The account comes from the session, the tenant from `:slug`. Routes outside that
+  contract need owner approval.
 - **Login and sessions (D-030, D-032, D-034, D-038).** Standard OIDC via `openid-client` in
   `apps/web/src/auth/`; no identity-provider-specific code (ZITADEL specifics are configuration).
   After the code flow, the BFF sends the ID token and the access token once to the API's
@@ -125,7 +129,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above in that order.
 
 ## Boundary rules (enforced by `pnpm arch` and `pnpm test`)
 
-Fourteen rules, all at severity `error` (a test enforces this). Each has a permanent per-rule
+Fifteen rules, all at severity `error` (a test enforces this). Each has a permanent per-rule
 regression fixture that proves it rejects the listed import forms: value, type-only, dynamic,
 re-export and `typeof import()`, wherever they apply.
 
@@ -147,6 +151,8 @@ re-export and `typeof import()`, wherever they apply.
   adding DB infrastructure, D-012).
 - An API module may use another module only through its `index.ts`. So must every other `apps/api`
   file: root, bootstrap, tests, config, and files directly under `src/modules/`.
+- D-430: nothing outside `apps/api/src/modules/menu/` may import the menu module, not even its
+  `index.ts`, except the composition root `apps/api/src/create-app.ts`.
 
 **Known limitations.** These are not prevented today; see `docs/audit/phase-1-audit-findings.md`.
 

@@ -1,0 +1,1 @@
+export { tenancyUsesMenu } from './value';

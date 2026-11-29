@@ -110,6 +110,16 @@ const EXPECTED: Record<string, string[]> = {
     'apps/api/src/root.test.ts',
     'apps/api/vitest.config.ts',
   ],
+  // D-430: another module (value, type-only, dynamic), the bootstrap entry and a test helper
+  // outside the module. Not reported: create-app.ts, the module's own test, and a module whose
+  // name merely starts with "menu" (menuboard).
+  'menu-module-composition-root-only': [
+    'apps/api/src/main.ts',
+    'apps/api/src/modules/tenancy/dynamic.ts',
+    'apps/api/src/modules/tenancy/type-only.ts',
+    'apps/api/src/modules/tenancy/value.ts',
+    'apps/api/test/helper.ts',
+  ],
   // R-01: re-export, value, type-only, dynamic and `typeof import()` forms, plus
   // the *.spec.*, __tests__/ and .tsx naming conventions.
   'no-runtime-imports-of-test-files': [

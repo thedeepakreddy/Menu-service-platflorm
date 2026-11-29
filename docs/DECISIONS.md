@@ -1644,12 +1644,29 @@ reference. M4.2 only is authorized.
   - G-405, G-409 and G-410 are resolved there. G-409 has a stated dependency on the Phase 2
     tenant-row locking order, guarded by a test.
 
+**M4.3 closure (owner, 2026-11-29):** accepted on the reported implementation and CI evidence
+(`23ed521`, CI #46; the attempt-1 login-test flake fixed separately in `f59f53c`, CI #47).
+
+**M4.4 decisions (owner, 2026-11-29; M4.4 authorization):**
+
+- the route set under `/owner/tenants/:slug/`, with the explicit omissions;
+- settings `PUT` for create (201) and update (200), discriminated by the strict M4.1 schemas;
+- responses as serialized M4.3 views, documented in
+  [menu-owner-api.md](architecture/menu-owner-api.md), with `packages/contracts` unchanged;
+- both locales in every read, `untranslated` when no record exists;
+- reorders return 204;
+- the D-430 rule.
+
+**M4.4 implementation:** recorded in [phase-4-plan §10e](architecture/phase-4-plan.md), with
+seven reconciliation points for review. Menu reorder and item availability are not exposed
+(G-411).
+
 **Suspended and retired tenants:** they cannot manage menu data; the established
 indistinguishable 404 applies.
 
 **Not authorized by this decision:**
 
-- M4.4 and later milestones (each needs the owner's review of the previous one);
+- M4.5 and later milestones (each needs the owner's review of the previous one);
 - Phase 8a and Phase 5;
 - merge, deployment, release and provisioning.
 
