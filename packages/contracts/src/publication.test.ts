@@ -23,6 +23,7 @@ const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, v: unkn
   schema.safeParse(v).success;
 
 const FP = 'a'.repeat(64);
+const many = <T>(value: T, n: number): T[] => Array.from({ length: n }, () => value);
 
 describe('publication limits and levels (P-8, P-16)', () => {
   it('holds the owner-approved bounds exactly', () => {
@@ -47,6 +48,7 @@ describe('publication limits and levels (P-8, P-16)', () => {
       translation_missing: 'warning',
       text_not_reviewed: 'warning',
       allergen_facts_unconfirmed: 'warning',
+      empty_menu: 'warning',
       empty_category: 'warning',
       item_unavailable: 'warning',
       content_unchanged: 'warning',
@@ -120,6 +122,54 @@ describe('validation response contract (P-8)', () => {
   it('bounds the number of findings', () => {
     expect(ok(publicationValidationSchema, response(Array(200).fill(finding)))).toBe(true);
     expect(ok(publicationValidationSchema, response(Array(201).fill(finding)))).toBe(false);
+  });
+
+  it('distinguishes totals, displayed findings and truncation (G-413.1)', () => {
+    const blocker = { level: 'blocker', code: 'source_text_missing' } as const;
+    const truncated = response([...many(blocker, 150), ...many(finding, 50)], {
+      publishable: false,
+      totals: { blocker: 150, warning: 300, info: 2 },
+      truncated: true,
+    });
+    expect(ok(publicationValidationSchema, truncated)).toBe(true);
+    // A response may not display warnings while a blocker exists: blockers sort first.
+    const hidden = response(Array(200).fill(finding), {
+      publishable: false,
+      totals: { blocker: 1, warning: 200, info: 0 },
+      truncated: true,
+    });
+    expect(ok(publicationValidationSchema, hidden)).toBe(false);
+    const shown = response([blocker, ...many(finding, 199)], {
+      publishable: false,
+      totals: { blocker: 1, warning: 200, info: 0 },
+      truncated: true,
+    });
+    expect(ok(publicationValidationSchema, shown)).toBe(true);
+    const inconsistent = [
+      { ...truncated, truncated: false },
+      { ...truncated, publishable: true },
+      { ...truncated, totals: { blocker: 150, warning: 50, info: 0 } }, // equals displayed: not truncated
+      { ...truncated, findings: truncated.findings.slice(0, 199) },
+      { ...truncated, findings: [...truncated.findings].reverse() },
+      response([{ ...finding, level: 'blocker' }], { publishable: false }),
+      response([], { fingerprint: null }),
+      // Counts agree, but the level is not the one fixed for the code.
+      response([{ level: 'blocker', code: 'item_unavailable' }], {
+        publishable: false,
+        totals: { blocker: 1, warning: 0, info: 0 },
+      }),
+    ];
+    for (const v of inconsistent) expect(ok(publicationValidationSchema, v)).toBe(false);
+  });
+
+  it('is exact at 200 and 201 findings', () => {
+    expect(ok(publicationValidationSchema, response(Array(200).fill(finding)))).toBe(true);
+    const over = response(Array(200).fill(finding), {
+      totals: { blocker: 0, warning: 201, info: 0 },
+      truncated: true,
+    });
+    expect(ok(publicationValidationSchema, over)).toBe(true);
+    expect(ok(publicationValidationSchema, { ...over, truncated: false })).toBe(false);
   });
 
   it('allows a null fingerprint and size only together with no snapshot', () => {

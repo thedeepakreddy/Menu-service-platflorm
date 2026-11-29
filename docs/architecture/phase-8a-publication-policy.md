@@ -1,7 +1,8 @@
 # Phase 8a — publication contracts and validation policy (8a.1)
 
-Status: **implemented in 8a.1, awaiting owner review.** Decisions: [D-045](../DECISIONS.md#d-045)
-(owner decisions P-1 – P-18 from the 8a.0 preflight). Roadmap: [D-044](../DECISIONS.md#d-044).
+Status: **implemented in 8a.1 (`f78c085`, CI #52), amended by the G-413 review (§8), awaiting
+owner review.** Decisions: [D-045](../DECISIONS.md#d-045) (owner decisions P-1 – P-18 from the
+8a.0 preflight, and the G-413 review decisions). Roadmap: [D-044](../DECISIONS.md#d-044).
 
 8a.1 delivers contracts and a pure validation policy only. Nothing here persists, publishes or
 serves anything:
@@ -20,6 +21,7 @@ Those are 8a.2 and later, each behind its own authorization.
 | Activity vocabulary amendment (`menu.published`, P-17)               | `packages/contracts/src/menu.ts`                                                                     |
 | Validation policy, canonical serialization, fingerprint, measurement | `apps/api/src/modules/menu/publication-policy.ts`                                                    |
 | Tests                                                                | `packages/contracts/src/publication.test.ts`; `apps/api/src/modules/menu/publication-policy.test.ts` |
+| Provenance evidence (G-413.2; reads the existing schema only)        | `apps/api/src/modules/menu/publication-provenance.db.test.ts`                                        |
 
 The policy lives inside the menu module (D-430). It reads only the M4.3 read views
 (`MenuTree`, `MenuSettingsView`) and does not bypass the menu domain. It is not exported from
@@ -36,7 +38,7 @@ the module's `index.ts`: nothing outside the module needs it before 8a.2.
 | P-5        | Draft text publishes; its `state` is copied into the snapshot; `text_not_reviewed` warns                                                                                                         |
 | P-6        | Recorded allergen facts are copied exactly; no fact is added or inferred. Display stays gated by G-401 (§6)                                                                                      |
 | P-7        | No tenant safety policy; `allergen_facts_unconfirmed` is a warning and certifies nothing                                                                                                         |
-| P-8        | Levels `blocker`, `warning`, `info`; 14 fixed codes with fixed levels (§3)                                                                                                                       |
+| P-8        | Levels `blocker`, `warning`, `info`; 15 fixed codes with fixed levels (§3; `empty_menu` added by G-413.5)                                                                                        |
 | P-9        | Snapshot schema version 1; SHA-256 fingerprint over the canonical bytes. Actor and timestamp belong to the stored row (8a.2)                                                                     |
 | P-10       | Contract only: `publicationSummarySchema.sequence`. The active-sequence rule is implemented in 8a.2                                                                                              |
 | P-11       | `publishRequestSchema` carries the validated fingerprint; `fingerprint_stale` (409). Locking and isolation are 8a.2                                                                              |
@@ -54,29 +56,41 @@ Order: level (blocker, warning, info), then the code order below, then traversal
 order of menus, categories, items, groups, options; texts by locale). The same input always
 produces the same list.
 
-| Code                         | Level   | Raised when                                                                                           |
-| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `tenant_not_active`          | blocker | the tenant is not active                                                                              |
-| `settings_missing`           | blocker | no menu settings; then no snapshot, `fingerprint` and `serializedBytes` are null                      |
-| `no_active_menu`             | blocker | no active menu                                                                                        |
-| `source_text_missing`        | blocker | an included record has no text in the source locale (`locale` = the source locale)                    |
-| `media_alt_text_missing`     | blocker | an item with a media reference has a text record without alt text (per present locale)                |
-| `selection_unsatisfiable`    | blocker | a group has fewer active options than `minSelect`, or `maxSelect < minSelect`                         |
-| `publication_too_large`      | blocker | over a P-16 limit; `detail` gives the measure, limit and actual value                                 |
-| `translation_missing`        | warning | an included record has no text in a non-source locale (`locale` = the missing one)                    |
-| `text_not_reviewed`          | warning | a text record is a draft                                                                              |
-| `allergen_facts_unconfirmed` | warning | an item has an EU 14 allergen with no fact or with `unknown`                                          |
-| `empty_category`             | warning | a second-level category without items; a top category without items whose subcategories are all empty |
-| `item_unavailable`           | warning | an included item is unavailable (it is published as unavailable)                                      |
-| `content_unchanged`          | warning | the fingerprint equals the active publication's (publishing would be the P-12 no-op)                  |
-| `archived_excluded`          | info    | archived records, or records under an archived parent, were left out; `count` is how many             |
+| Code                         | Level   | Raised when                                                                                                      |
+| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `tenant_not_active`          | blocker | the tenant is not active                                                                                         |
+| `settings_missing`           | blocker | no menu settings; then no snapshot, `fingerprint` and `serializedBytes` are null                                 |
+| `no_active_menu`             | blocker | no active menu                                                                                                   |
+| `source_text_missing`        | blocker | an included record has no text in the source locale (`locale` = the source locale)                               |
+| `media_alt_text_missing`     | blocker | an item with a media reference has a text record without alt text, in each locale the snapshot carries (G-413.4) |
+| `selection_unsatisfiable`    | blocker | structural: an active group has fewer active options than `minSelect`, or `maxSelect < minSelect` (G-413.3)      |
+| `publication_too_large`      | blocker | over a P-16 limit; `detail` gives the measure, limit and actual value                                            |
+| `translation_missing`        | warning | an included record has no text in a non-source locale (`locale` = the missing one)                               |
+| `text_not_reviewed`          | warning | a text record is a draft                                                                                         |
+| `allergen_facts_unconfirmed` | warning | an item has an EU 14 allergen with no fact or with `unknown`                                                     |
+| `empty_menu`                 | warning | an active menu that would publish no item (no category, or only empty ones; G-413.5)                             |
+| `empty_category`             | warning | a second-level category without items; a top category without items whose subcategories are all empty            |
+| `item_unavailable`           | warning | an included item is unavailable (it is published as unavailable)                                                 |
+| `content_unchanged`          | warning | the fingerprint equals the active publication's (publishing would be the P-12 no-op)                             |
+| `archived_excluded`          | info    | archived records, or records under an archived parent, were left out; `count` is how many                        |
 
 Group availability is not checked: availability is operational and published as it is.
 
-**Bounds.** At most `maxFindings` = 200 findings are returned. `totals` always counts all of them
-and `truncated` says whether the list was cut. Every finding has a fixed shape with no free text,
-so a response stays well under 64 KiB (tested). The value 200 is an implementation constant
-awaiting owner review (D-045).
+**Bounds (G-413.1).**
+
+- Every finding is evaluated first; then the first `maxFindings` = 200 in the order above are
+  returned in `findings` (the displayed subset).
+- `totals` counts every finding by level.
+- `truncated` is true exactly when the totals exceed 200.
+- `publishable` follows `totals.blocker`, so an undisplayed blocker still refuses publication.
+- Because blockers sort first, a blocker is always displayed when one exists. A blocker can be
+  left undisplayed only when more than 200 blockers precede it.
+- The response contract refines this: it rejects any response whose displayed counts per level
+  differ from a prefix of the totals, whose `truncated` or `publishable` disagree with the totals,
+  whose order or levels are wrong, or whose fingerprint and size are not both present or both
+  absent.
+- Every finding has a fixed shape with no free text, so a response stays well under 64 KiB
+  (tested). The value 200 is approved by the owner (G-413.1).
 
 ## 4. Size limits and measurement (P-16)
 
@@ -89,11 +103,13 @@ awaiting owner review (D-045).
   boundary.
 - Both limits are checked independently; both findings appear when both are exceeded.
 
-**Observed interaction (for owner review, G-412).** Measured on test fixtures, a minimal item
-serializes to about 420 bytes and an item with all 14 allergen facts recorded to about 1,730
-bytes. A fully confirmed menu therefore reaches the byte limit at about 2,400 items, before the
-item limit. An item at the maximum text lengths in both locales is about 6.7 KB, which is about
-620 items. The limits are applied exactly as approved; the interaction is recorded, not changed.
+**Observed interaction (G-412).** Measured on test fixtures, a minimal item serializes to about
+420 bytes and an item with all 14 allergen facts recorded to about 1,730 bytes. A fully
+confirmed menu therefore reaches the byte limit at about 2,400 items, before the item limit. An
+item at the maximum text lengths in both locales is about 6.7 KB, which is about 620 items. The
+owner confirmed both limits as final for 8a.1 (G-413 review directive): they are enforced
+independently, and neither the limits nor the snapshot representation, serialization or
+fingerprint are changed to accommodate the interaction. No compression is applied.
 
 ## 5. Snapshot and fingerprint (P-9, P-13)
 
@@ -108,7 +124,7 @@ item limit. An item at the maximum text lengths in both locales is about 6.7 KB,
 - **Allergens:**
   - each recorded fact is kept as `{ allergen, state, confirmedAt }`, in the EU 14 code order;
   - a missing fact stays missing;
-  - the confirmer account is not included.
+  - the confirmer account is not included (P-13; provenance is in the audit trail, §8.2).
 - **Canonical serialization:**
   - `JSON.stringify` with object keys sorted at every depth;
   - arrays keep their order;
@@ -143,3 +159,77 @@ owner and are not a safety certification (P-7).
   - a stale-fingerprint refusal;
   - the P-12 no-op.
 - Mapping the publication refusal kinds into the API error path.
+
+## 8. G-413 review amendments (owner directive, 2026-11-29)
+
+### 8.1 Finding cap (G-413.1): verified and tightened
+
+The 8a.1 implementation already evaluated every finding before truncation, counted totals over
+the complete list and computed `publishable` from the blocker total. The amendment keeps that
+behaviour and adds the response-contract refinement described in §3 (Bounds), so a response that
+misrepresents truncation cannot validate.
+
+Tests cover:
+
+- 251 blockers, the last one undisplayed, with publication still refused;
+- a single blocker after 400 warnings in traversal order, which is still displayed first;
+- exactly 200 findings (not truncated) and 201 (truncated);
+- the same displayed subset for any input order;
+- rejection of every inconsistent response.
+
+### 8.2 Allergen confirmation provenance (G-413.2): evidence and remaining gap
+
+The snapshot does not carry the confirmer, and that is unchanged. What the existing audit trail
+establishes, inspected in migration 0008 and the M4.3 service, and shown by
+`publication-provenance.db.test.ts`:
+
+| Question                         | Evidence in the existing implementation                                                                                                                                                                                                                 | Established?               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Tenant of the fact               | `item_allergens` and `item_allergen_history` carry `tenant_id`, with composite tenant keys and forced RLS                                                                                                                                               | yes                        |
+| Which item and allergen          | `(tenant_id, item_id, allergen)` is the fact key; history rows reference it                                                                                                                                                                             | yes                        |
+| The confirmation event           | One `item_allergen_history` row per confirmation, with `previous_state` and `new_state`. It is written only by the trigger and is append-only (UPDATE, DELETE and TRUNCATE are refused; G-406 limits apply)                                             | yes                        |
+| The actor                        | `confirmed_by`, an active member at confirmation time (trigger PTM04). The composite key to the membership is kept after revocation (tested); no role may delete memberships                                                                            | yes                        |
+| The time                         | `confirmed_at`, set by the trigger to the transaction time, in microseconds                                                                                                                                                                             | yes                        |
+| Activity record                  | `menu_activity` `allergen.confirmed` names actor, item and time, but **not the allergen**. It correlates with history by tenant, item and transaction time only; there is no key                                                                        | partly (correlation only)  |
+| Snapshot fact → its confirmation | The snapshot has no item id (P-13) and keeps `confirmedAt` only to the millisecond. The fact can be matched to the latest history row only if the item is already known from outside the snapshot, and only by state and time truncated to milliseconds | **no** (by snapshot alone) |
+
+The remaining limitation is recorded as **G-414**. Reliable snapshot-to-provenance linkage needs
+the item identity of each published fact, together with an exact history reference or exact
+time, stored server-side with the publication and never in the public snapshot. That is
+persistence work, a prerequisite for 8a.2 design, and is not implemented here.
+
+### 8.3 Structural selection (G-413.3): verified and documented
+
+`selection_unsatisfiable` compares the configured rules of an active group with its active
+options. It does not consider option or item availability. It asserts nothing about stock,
+inventory, orderability or operational readiness. The code name is kept (P-8 stable codes); the
+contract and this document now state that it is structural.
+
+The domain already enforces `min_select ≤ max_select` (CHECK) and `max_select ≤ active options`
+(G-410). The blocker is therefore a defensive check that valid domain writes cannot reach. Tests
+show that unavailable options and items do not affect it.
+
+### 8.4 Alt text and locales (G-413.4): verified, no change
+
+No contract defines a fallback for menu content:
+
+- D-040 O-2 (`en` default and fallback) governs the platform interface locale of Phase 3;
+- the owner API returns `untranslated` with no fabricated text and no fallback (M4.4 test);
+- public delivery (P-13 – P-15, 8a.5 or later) is not yet specified.
+
+The validator therefore applies the blocker in each locale whose text record the snapshot
+carries. An untranslated locale is not assumed to show the image: it is a `translation_missing`
+warning. When public delivery defines a fallback, the alt-text rule for fallback locales must be
+re-evaluated (G-415). Tests cover:
+
+- present locales with and without alt text;
+- an untranslated locale;
+- a non-`en` source locale;
+- an item without an image.
+
+### 8.5 Empty menu (G-413.5): implemented
+
+The new code `empty_menu` (warning) is raised for an active menu that would publish no item.
+Empty categories keep `empty_category`. Neither blocks. Archived menus are left out and counted
+in `archived_excluded`, not reported as empty. Order is deterministic: `empty_menu` precedes
+`empty_category`, then owner order.

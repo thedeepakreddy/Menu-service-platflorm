@@ -8,19 +8,19 @@ _Last updated: 2026-11-29_
 
 ## Phase ledger
 
-| Phase | Title                                    | Status                                                                                                                                                                                                                                                               | Gate evidence                                                                                                  |
-| ----- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 0     | Reconnaissance & specification anchoring | verified — accepted by owner 2026-11-27                                                                                                                                                                                                                              | Commit `b963239`; baseline below                                                                               |
-| 1     | Foundation                               | **CLOSED** 2026-11-27. Closure verification commit `c917c43` (clean room + CI #11 success). Independent audit PASS WITH CONDITIONS; conditions remediated; owner decisions reconciled                                                                                | See "Phase 1 formal closure"                                                                                   |
-| 2     | Tenant & identity                        | **CLOSED** 2026-11-28 — **PASS WITH CONDITIONS**. Verified closure commit `8016cc8` (clean room + CI #27 success). Owner accepted R-01 – R-08 (Phase 2 only, not production approval); PP-01 – PP-11 open                                                            | See "Phase 2 formal closure"; [`audit/phase-2-remediation-report.md`](audit/phase-2-remediation-report.md) §26 |
-| 3     | Customer platform foundation             | **CLOSED** 2026-11-28 — accepted by the owner (D-042). Code commit `a9e27a2` (CI #39 success, clean room); closure documentation `d3a3a58` (CI #40 success). Residuals G-50 – G-57; PP-01 – PP-11 open                                                               | See "Phase 3 formal closure"; [`audit/phase-3-report.md`](audit/phase-3-report.md)                             |
-| 4     | Menu domain                              | **CLOSED** (M4.6, 2026-11-29). M4.0 – M4.5 delivered with exact-commit CI (#41 – #50); code baseline `f8e9c99`; [closure report](audit/phase-4-closure-report.md). Not production-ready (PP-01 – PP-11 open); G-411 open; owner review of the closure record pending | [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md)                                                 |
-| 5     | Customer experience                      | not started; **not authorized**. Follows Phase 8a under the S-C amendment (D-044)                                                                                                                                                                                    | —                                                                                                              |
-| 6     | Owner workspace                          | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
-| 7     | QR & promotions                          | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
-| 8     | Publishing & analytics                   | split by D-044: **8a publishing core** in progress — 8a.0 preflight done; **8a.1 contracts and validation policy implemented, awaiting owner review** (D-045); 8a.2 not authorized. **8b analytics** keeps this position, not started                                | [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md)                   |
-| 9     | Progressive AI & integrations            | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
-| 10    | Release hardening                        | not started                                                                                                                                                                                                                                                          | —                                                                                                              |
+| Phase | Title                                    | Status                                                                                                                                                                                                                                                                         | Gate evidence                                                                                                  |
+| ----- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| 0     | Reconnaissance & specification anchoring | verified — accepted by owner 2026-11-27                                                                                                                                                                                                                                        | Commit `b963239`; baseline below                                                                               |
+| 1     | Foundation                               | **CLOSED** 2026-11-27. Closure verification commit `c917c43` (clean room + CI #11 success). Independent audit PASS WITH CONDITIONS; conditions remediated; owner decisions reconciled                                                                                          | See "Phase 1 formal closure"                                                                                   |
+| 2     | Tenant & identity                        | **CLOSED** 2026-11-28 — **PASS WITH CONDITIONS**. Verified closure commit `8016cc8` (clean room + CI #27 success). Owner accepted R-01 – R-08 (Phase 2 only, not production approval); PP-01 – PP-11 open                                                                      | See "Phase 2 formal closure"; [`audit/phase-2-remediation-report.md`](audit/phase-2-remediation-report.md) §26 |
+| 3     | Customer platform foundation             | **CLOSED** 2026-11-28 — accepted by the owner (D-042). Code commit `a9e27a2` (CI #39 success, clean room); closure documentation `d3a3a58` (CI #40 success). Residuals G-50 – G-57; PP-01 – PP-11 open                                                                         | See "Phase 3 formal closure"; [`audit/phase-3-report.md`](audit/phase-3-report.md)                             |
+| 4     | Menu domain                              | **CLOSED** (M4.6, 2026-11-29). M4.0 – M4.5 delivered with exact-commit CI (#41 – #50); code baseline `f8e9c99`; [closure report](audit/phase-4-closure-report.md). Not production-ready (PP-01 – PP-11 open); G-411 open; owner review of the closure record pending           | [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md)                                                 |
+| 5     | Customer experience                      | not started; **not authorized**. Follows Phase 8a under the S-C amendment (D-044)                                                                                                                                                                                              | —                                                                                                              |
+| 6     | Owner workspace                          | not started                                                                                                                                                                                                                                                                    | —                                                                                                              |
+| 7     | QR & promotions                          | not started                                                                                                                                                                                                                                                                    | —                                                                                                              |
+| 8     | Publishing & analytics                   | split by D-044: **8a publishing core** in progress — 8a.0 preflight done; **8a.1 contracts and validation policy implemented (CI #52) and amended by the G-413 review, awaiting owner review** (D-045); 8a.2 not authorized. **8b analytics** keeps this position, not started | [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md)                   |
+| 9     | Progressive AI & integrations            | not started                                                                                                                                                                                                                                                                    | —                                                                                                              |
+| 10    | Release hardening                        | not started                                                                                                                                                                                                                                                                    | —                                                                                                              |
 
 ## Phase 0 baseline (inspected 2026-11-27)
 
@@ -976,11 +976,12 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 
 ## Phase 8a — Publishing core: progress ledger
 
-| Milestone | Scope                                                       | Commit / CI                           | Status                       |
-| --------- | ----------------------------------------------------------- | ------------------------------------- | ---------------------------- |
-| 8a.0      | Read-only preflight (findings C-1 – C-9)                    | —                                     | decided by the owner (D-045) |
-| 8a.1      | Contracts and validation policy (no persistence, no routes) | this change (CI reported at the gate) | implemented; awaiting review |
-| 8a.2      | Persistence and the publishing transaction                  | —                                     | **not authorized**           |
+| Milestone | Scope                                                       | Commit / CI                           | Status                        |
+| --------- | ----------------------------------------------------------- | ------------------------------------- | ----------------------------- |
+| 8a.0      | Read-only preflight (findings C-1 – C-9)                    | —                                     | decided by the owner (D-045)  |
+| 8a.1      | Contracts and validation policy (no persistence, no routes) | `f78c085`, CI #52                     | implemented; reviewed (G-413) |
+| 8a.1-R    | G-413 review amendments and verification                    | this change (CI reported at the gate) | implemented; awaiting review  |
+| 8a.2      | Persistence and the publishing transaction                  | —                                     | **not authorized**            |
 
 **8a.1 implementation ledger** (details:
 [phase-8a-publication-policy](architecture/phase-8a-publication-policy.md)):
@@ -1009,7 +1010,34 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 | Mutation checks     | 33 of 33 caught (28 validator, 5 contract), after one known-answer fingerprint test was added |
 | Specification PDFs  | unchanged                                                                                     |
 
+**8a.1 G-413 review amendment** (details:
+[policy §8](architecture/phase-8a-publication-policy.md); decisions: D-045):
+
+| Item    | Change                                                                          | Tests                                                 |
+| ------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| G-413.1 | Response-contract refinement (prefix counts, truncation, publishability, order) | `publication.test.ts`; `publication-policy.test.ts`   |
+| G-413.2 | Evidence only; residual G-414                                                   | `publication-provenance.db.test.ts` (existing schema) |
+| G-413.3 | Wording only (structural)                                                       | `publication-policy.test.ts`                          |
+| G-413.4 | None (verified); residual G-415                                                 | `publication-policy.test.ts`                          |
+| G-413.5 | New warning `empty_menu`                                                        | `publication.test.ts`; `publication-policy.test.ts`   |
+
+**G-413 amendment local verification** (this session, on the amendment tree):
+
+| Gate                | Result                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                                      |
+| `pnpm lint`         | pass (zero warnings)                                                                                      |
+| `pnpm typecheck`    | pass                                                                                                      |
+| `pnpm test`         | 694 passed (79 + 229 + 290 + 96; was 675: +2 contracts, +17 policy)                                       |
+| `pnpm test:db`      | 451 passed (was 446; +5 provenance evidence, existing schema)                                             |
+| `pnpm arch`         | 0 violations (221 modules)                                                                                |
+| `pnpm build`        | pass                                                                                                      |
+| `pnpm test:e2e`     | 216 passed                                                                                                |
+| Mutation checks     | 46 of 46 caught (34 validator, 7 new contract, 5 original contract); one redundant contract check removed |
+| Specification PDFs  | unchanged (hashes match docs/README.md)                                                                   |
+
 - **Open:** G-401 (legal gate; no customer display), G-402, G-404, G-406, G-411 (deferred),
-  G-412, G-413 and PP-01 – PP-11.
+  G-412 (limits final; interaction accepted), G-414, G-415 and PP-01 – PP-11. G-413 is
+  reconciled into its sub-decisions (D-045).
 - **Not production-ready.**
 - **Not authorized:** 8a.2, Phase 5, merge, deployment, release and provisioning.

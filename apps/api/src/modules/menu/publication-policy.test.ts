@@ -538,10 +538,13 @@ describe('publication policy — warnings and information', () => {
     const top = category(0, { items: [] });
     const sub = category(0, { items: [], parentId: top.id });
     const result = evaluatePublication(input({ menus: [menu(0, { categories: [top, sub] })] }));
-    expect(result.validation.findings.map((f) => [f.code, f.entity?.id])).toEqual([
-      ['empty_category', sub.id],
-      ['empty_category', top.id],
+    // The menu publishes no item, so it is reported too (G-413.5), before the categories.
+    expect(result.validation.findings.map((f) => [f.code, f.entity?.type])).toEqual([
+      ['empty_menu', 'menu'],
+      ['empty_category', 'category'],
+      ['empty_category', 'category'],
     ]);
+    expect(result.validation.findings.slice(1).map((f) => f.entity?.id)).toEqual([sub.id, top.id]);
     expect(result.validation.publishable).toBe(true);
     // A top category whose subcategory has items is not empty.
     const filled = { ...sub, items: [item(0)] };
@@ -768,5 +771,250 @@ describe('publication policy — bounded findings (P-8)', () => {
     for (const f of evaluatePublication(noisy()).validation.findings) {
       expect(f.level).toBe(PUBLICATION_FINDING_LEVELS[f.code]);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// G-413 review amendments (owner directive, 2026-11-29)
+// ---------------------------------------------------------------------------------------------
+
+/** `n` items whose only text is a Hungarian one: each is one source_text_missing blocker. */
+const itemsMissingSource = (n: number) =>
+  Array.from({ length: n }, (_, i) => item(i, { texts: [itemText('hu', `t${String(i)}`)] }));
+
+describe('G-413.1 — the finding cap never hides a blocking result', () => {
+  it('counts a blocker that is not displayed, and still refuses publication', () => {
+    // 250 source_text_missing blockers fill the display; a selection blocker ranks after them.
+    const unsatisfiable = group(0, { minSelect: 3, maxSelect: 3 });
+    const items = [...itemsMissingSource(250), item(250, { modifierGroups: [unsatisfiable] })];
+    const { validation } = evaluatePublication(
+      input({ menus: [menu(0, { categories: [category(0, { items })] })] }),
+    );
+    expect(validation.findings).toHaveLength(200);
+    expect(validation.findings.every((f) => f.code === 'source_text_missing')).toBe(true);
+    expect(validation.findings.some((f) => f.code === 'selection_unsatisfiable')).toBe(false);
+    expect(validation.totals).toEqual({ blocker: 251, warning: 0, info: 0 });
+    expect(validation.truncated).toBe(true);
+    expect(validation.publishable).toBe(false);
+    expect(publicationValidationSchema.safeParse(validation).success).toBe(true);
+  });
+
+  it('always displays a blocker when one exists: blockers sort before every warning', () => {
+    // 400 warnings are produced before (in traversal) the only blocker.
+    const items = [
+      ...Array.from({ length: 200 }, (_, i) =>
+        item(i, { texts: [itemText('en', `i${String(i)}`, { state: 'draft' })] }),
+      ),
+      ...itemsMissingSource(1).map((i) => ({ ...i, position: 200 })),
+    ];
+    const { validation } = evaluatePublication(
+      input({ menus: [menu(0, { categories: [category(0, { items })] })] }),
+    );
+    expect(validation.totals).toEqual({ blocker: 1, warning: 400, info: 0 });
+    expect(validation.findings[0]).toMatchObject({ level: 'blocker', code: 'source_text_missing' });
+    expect(validation.truncated).toBe(true);
+    expect(validation.publishable).toBe(false);
+  });
+
+  it('is exact at the boundary: 200 findings are not truncated, 201 are', () => {
+    const at = (n: number) =>
+      evaluatePublication(
+        input({
+          menus: [menu(0, { categories: [category(0, { items: itemsMissingSource(n) })] })],
+        }),
+      ).validation;
+    const exact = at(200);
+    expect([exact.findings.length, exact.totals.blocker, exact.truncated]).toEqual([
+      200,
+      200,
+      false,
+    ]);
+    const over = at(201);
+    expect([over.findings.length, over.totals.blocker, over.truncated]).toEqual([200, 201, true]);
+    expect(over.publishable).toBe(false);
+  });
+
+  it('displays the same deterministic subset whatever the input order', () => {
+    const state = input({
+      menus: [menu(0, { categories: [category(0, { items: itemsMissingSource(260) })] })],
+    });
+    const reversed = structuredClone(state) as PublicationInput & { menus: MenuTree[] };
+    for (const m of reversed.menus) for (const c of m.categories) c.items.reverse();
+    const a = evaluatePublication(state).validation;
+    expect(evaluatePublication(reversed).validation).toEqual(a);
+    expect(evaluatePublication(state).validation).toEqual(a);
+  });
+
+  it('the response contract rejects totals, truncation or publishability that disagree', () => {
+    const { validation } = evaluatePublication(
+      input({
+        menus: [menu(0, { categories: [category(0, { items: itemsMissingSource(201) })] })],
+      }),
+    );
+    const bad = [
+      { ...validation, truncated: false },
+      { ...validation, publishable: true },
+      { ...validation, totals: { ...validation.totals, blocker: 200 } },
+      { ...validation, findings: validation.findings.slice(1) },
+    ];
+    for (const response of bad) {
+      expect(publicationValidationSchema.safeParse(response).success).toBe(false);
+    }
+    expect(publicationValidationSchema.safeParse(validation).success).toBe(true);
+    // Order: a warning displayed before a blocker is rejected.
+    const mixed = evaluatePublication(
+      input({ menus: [menu(0, { texts: [text('hu', 'csak')], categories: [category(0)] })] }),
+    ).validation;
+    expect(mixed.findings.map((f) => f.level)).toEqual(['blocker']);
+    const unordered = evaluatePublication(
+      input({
+        menus: [
+          menu(0, {
+            texts: [text('hu', 'csak')],
+            categories: [category(0, { items: [item(0, { availability: 'unavailable' })] })],
+          }),
+        ],
+      }),
+    ).validation;
+    expect(unordered.findings.map((f) => f.level)).toEqual(['blocker', 'warning']);
+    const swapped = { ...unordered, findings: [...unordered.findings].reverse() };
+    expect(publicationValidationSchema.safeParse(swapped).success).toBe(false);
+  });
+});
+
+describe('G-413.3 — selection satisfiability is structural, not availability', () => {
+  const withGroup = (g: ModifierGroupView) =>
+    input({
+      menus: [
+        menu(0, { categories: [category(0, { items: [item(0, { modifierGroups: [g] })] })] }),
+      ],
+    });
+
+  it('accepts a group whose active options are all unavailable', () => {
+    const options = [
+      option(0, { availability: 'unavailable' }),
+      option(1, { availability: 'unavailable' }),
+    ];
+    const { validation, snapshot } = evaluatePublication(
+      withGroup(group(0, { minSelect: 2, maxSelect: 2, options })),
+    );
+    expect(validation.findings).toEqual([]);
+    expect(validation.publishable).toBe(true);
+    // Availability is published as recorded, not changed and not interpreted.
+    const published = snapshot?.menus[0]?.categories[0]?.items[0]?.modifierGroups[0]?.options;
+    expect(published?.map((o) => o.availability)).toEqual(['unavailable', 'unavailable']);
+  });
+
+  it('refuses a group whose active options cannot meet its rules, whatever their availability', () => {
+    for (const availability of ['available', 'unavailable'] as const) {
+      const g = group(0, { minSelect: 3, maxSelect: 3, options: [option(0, { availability })] });
+      expect(codes(withGroup(g))).toEqual(['selection_unsatisfiable']);
+    }
+  });
+
+  it('does not depend on the item being available either', () => {
+    const g = group(0, { minSelect: 1, maxSelect: 1, options: [option(0)] });
+    const state = input({
+      menus: [
+        menu(0, {
+          categories: [
+            category(0, {
+              items: [item(0, { availability: 'unavailable', modifierGroups: [g] })],
+            }),
+          ],
+        }),
+      ],
+    });
+    expect(codes(state)).toEqual(['item_unavailable']);
+  });
+});
+
+describe('G-413.4 — alt text in each locale the snapshot carries; no fallback assumed', () => {
+  const withItem = (i: ItemView) =>
+    input({ menus: [menu(0, { categories: [category(0, { items: [i] })] })] });
+
+  it('an untranslated locale is a translation warning, not a missing-alt-text blocker', () => {
+    const state = withItem(
+      item(0, { mediaRef: 'media:soup', texts: [itemText('en', 'Soup', { altText: 'Soup' })] }),
+    );
+    const { validation, snapshot } = evaluatePublication(state);
+    expect(validation.findings.map((f) => [f.level, f.code, f.locale])).toEqual([
+      ['warning', 'translation_missing', 'hu'],
+    ]);
+    expect(validation.publishable).toBe(true);
+    // Nothing is copied into the missing locale.
+    expect(snapshot?.menus[0]?.categories[0]?.items[0]?.texts.map((t) => t.locale)).toEqual(['en']);
+  });
+
+  it('blocks the source locale too, and reports each locale in locale order', () => {
+    const state = withItem(
+      item(0, {
+        mediaRef: 'media:soup',
+        texts: [itemText('hu', 'Leves'), itemText('en', 'Soup')],
+      }),
+    );
+    expect(evaluatePublication(state).validation.findings.map((f) => [f.code, f.locale])).toEqual([
+      ['media_alt_text_missing', 'en'],
+      ['media_alt_text_missing', 'hu'],
+    ]);
+  });
+
+  it('follows the configured source locale', () => {
+    const state = {
+      ...withItem(
+        item(0, { mediaRef: 'media:soup', texts: [itemText('hu', 'Leves', { altText: null })] }),
+      ),
+      settings: { ...settings, sourceLocale: 'hu' as const },
+    };
+    expect(codes(state)).toEqual(['media_alt_text_missing', 'translation_missing']);
+  });
+
+  it('asks for no alt text without an image', () => {
+    expect(codes(withItem(item(0)))).toEqual([]);
+  });
+});
+
+describe('G-413.5 — empty menus and empty categories are separate warnings', () => {
+  it('warns about an active menu without categories, without blocking', () => {
+    const empty = menu(0, { categories: [] });
+    const { validation } = evaluatePublication(input({ menus: [empty, menu(1)] }));
+    expect(validation.findings).toEqual([
+      { level: 'warning', code: 'empty_menu', entity: { type: 'menu', id: empty.id } },
+    ]);
+    expect(validation.publishable).toBe(true);
+  });
+
+  it('does not warn about a menu that publishes an item, even only in a subcategory', () => {
+    const top = category(0, { items: [] });
+    const sub = category(0, { parentId: top.id, items: [item(0)] });
+    expect(codes(input({ menus: [menu(0, { categories: [top, sub] })] }))).toEqual([]);
+    expect(codes(input())).toEqual([]);
+  });
+
+  it('counts only active items: a menu whose items are all archived is empty', () => {
+    const archived = { ...item(0), status: 'archived' as const, position: null };
+    const m = menu(0, { categories: [category(0, { items: [archived] })] });
+    expect(codes(input({ menus: [m] }))).toEqual([
+      'empty_menu',
+      'empty_category',
+      'archived_excluded',
+    ]);
+  });
+
+  it('ignores an archived menu (it is left out, not reported as empty)', () => {
+    const archived = menu(null, { status: 'archived', categories: [] });
+    expect(codes(input({ menus: [menu(0), archived] }))).toEqual(['archived_excluded']);
+  });
+
+  it('reports several empty menus in owner order, and never blocks', () => {
+    const a = menu(0, { categories: [] });
+    const b = menu(1, { categories: [] });
+    const { validation } = evaluatePublication(input({ menus: [b, a] }));
+    expect(validation.findings.map((f) => [f.code, f.entity?.id])).toEqual([
+      ['empty_menu', a.id],
+      ['empty_menu', b.id],
+    ]);
+    expect(validation.totals.blocker).toBe(0);
+    expect(validation.publishable).toBe(true);
   });
 });

@@ -199,6 +199,8 @@ export function evaluatePublication(input: PublicationInput): PublicationEvaluat
     checkTexts('modifier_group', g.id, g.texts);
     const options = activeInOrder(g.options);
     excluded += excludedOf(g.options, options);
+    // G-413.3: structural only. Active options against the configured rules; availability is
+    // operational, published as it is, and never part of this check.
     if (options.length < g.minSelect || g.maxSelect < g.minSelect) {
       findings.at('selection_unsatisfiable', 'modifier_group', g.id);
     }
@@ -214,6 +216,9 @@ export function evaluatePublication(input: PublicationInput): PublicationEvaluat
   const item = (i: ItemView) => {
     activeItems += 1;
     checkTexts('item', i.id, i.texts);
+    // G-413.4: the image is checked in each locale whose text record the snapshot carries. No
+    // fallback is defined for menu content, so an untranslated locale is not assumed to show it
+    // (it is reported as translation_missing, not as missing alt text).
     if (i.mediaRef !== null) {
       for (const t of byLocale(i.texts)) {
         if (t.altText === null) findings.at('media_alt_text_missing', 'item', i.id, t.locale);
@@ -270,6 +275,13 @@ export function evaluatePublication(input: PublicationInput): PublicationEvaluat
       }
       return { ...own, subcategories };
     });
+    // G-413.5: an active menu that would publish no item at all (no category, or only empty
+    // ones). A warning, like an empty category; the two are reported separately.
+    const menuItems = categories.reduce(
+      (n, c) => n + c.items.length + c.subcategories.reduce((k, s) => k + s.items.length, 0),
+      0,
+    );
+    if (menuItems === 0) findings.at('empty_menu', 'menu', m.id);
     // A category is included only under an active parent (archived subtrees are left out).
     for (const c of m.categories) {
       if (!included.some((k) => k.id === c.id)) excluded += subtreeSize({ items: c.items });

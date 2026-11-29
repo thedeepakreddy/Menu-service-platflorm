@@ -38,8 +38,13 @@ export const findingLevelSchema = z.enum(FINDING_LEVELS);
 export type FindingLevel = z.infer<typeof findingLevelSchema>;
 
 /**
- * Stable finding codes and their fixed level (P-8, as approved in the 8a.0 report §5). The order
- * here is the deterministic order of findings within a level.
+ * Stable finding codes and their fixed level (P-8, as approved in the 8a.0 report §5; `empty_menu`
+ * added by the G-413.5 review amendment). The order here is the deterministic order of findings
+ * within a level.
+ *
+ * `selection_unsatisfiable` is structural only (G-413.3): the configured rules of an active group
+ * cannot be met by its active options. It does not consider availability and says nothing about
+ * stock, inventory or orderability.
  */
 export const PUBLICATION_FINDING_LEVELS = {
   tenant_not_active: 'blocker',
@@ -52,6 +57,7 @@ export const PUBLICATION_FINDING_LEVELS = {
   translation_missing: 'warning',
   text_not_reviewed: 'warning',
   allergen_facts_unconfirmed: 'warning',
+  empty_menu: 'warning',
   empty_category: 'warning',
   item_unavailable: 'warning',
   content_unchanged: 'warning',
@@ -104,6 +110,15 @@ export type PublicationFinding = z.infer<typeof publicationFindingSchema>;
  * the snapshot that publishing this state would create. Without menu settings no snapshot can be
  * built (it needs the currency and source locale): `fingerprint` and `serializedBytes` are then
  * null and `settings_missing` blocks.
+ *
+ * Bounded output (P-8, G-413.1). Every finding is evaluated before the list is cut:
+ * - `totals` counts every finding by level, displayed or not;
+ * - `findings` is the displayed subset: the first `maxFindings` in the deterministic order
+ *   (level, then code order, then owner order);
+ * - `truncated` is true exactly when the totals exceed what is displayed;
+ * - `publishable` follows `totals.blocker`, never the displayed list, so a blocker that is not
+ *   displayed still prevents publication.
+ * The refinement below rejects any response in which these disagree.
  */
 export const publicationValidationSchema = z
   .object({
@@ -118,7 +133,43 @@ export const publicationValidationSchema = z
     findings: z.array(publicationFindingSchema).max(PUBLICATION_LIMITS.maxFindings),
     truncated: z.boolean(),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    const total = v.totals.blocker + v.totals.warning + v.totals.info;
+    const fail = (message: string) => {
+      ctx.addIssue({ code: 'custom', message });
+    };
+    if (v.truncated !== total > PUBLICATION_LIMITS.maxFindings) {
+      fail('truncated must say whether the totals exceed the displayed findings');
+    }
+    if (v.publishable !== (v.totals.blocker === 0)) {
+      fail('publishable must follow the blocker total');
+    }
+    // The displayed list is a prefix of the complete ordered list, so its count per level is
+    // fixed by the totals: blockers first, then warnings, then information. This also fixes its
+    // length at min(total, maxFindings).
+    let room = PUBLICATION_LIMITS.maxFindings;
+    for (const level of FINDING_LEVELS) {
+      const expected = Math.min(v.totals[level], room);
+      room -= expected;
+      if (v.findings.filter((f) => f.level === level).length !== expected) {
+        fail('displayed findings must be the first of the complete ordered list');
+      }
+    }
+    const rank = (f: PublicationFinding) =>
+      FINDING_LEVELS.indexOf(f.level) * 1000 + PUBLICATION_FINDING_CODES.indexOf(f.code);
+    if (
+      v.findings.some((f, i) => i > 0 && rank(v.findings[i - 1] as PublicationFinding) > rank(f))
+    ) {
+      fail('findings must be in level and code order');
+    }
+    if (v.findings.some((f) => f.level !== PUBLICATION_FINDING_LEVELS[f.code])) {
+      fail('a finding must carry the level fixed for its code');
+    }
+    if ((v.fingerprint === null) !== (v.serializedBytes === null)) {
+      fail('fingerprint and size are both present or both absent');
+    }
+  });
 export type PublicationValidation = z.infer<typeof publicationValidationSchema>;
 
 /** Validation takes no input: the tenant comes from the route, the actor from the session. */

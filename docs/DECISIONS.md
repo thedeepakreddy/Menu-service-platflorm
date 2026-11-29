@@ -1758,5 +1758,20 @@ transaction, routes, the public resolver, and everything outside publishing.
 - Publishing refusal kinds: `publication_blocked` (422) and `fingerprint_stale` (409). They are
   kept apart from `MENU_ERROR_KINDS` until the operation exists.
 
+**G-413 review decisions (owner, 2026-11-29; "Phase 8a.1 — Review Amendments (G-413) and
+Verification") and their implementation:**
+
+| ID      | Owner decision                                                                                                                  | Implementation                                                                                                                                                                                                              | Disposition                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| G-413.1 | Displayed findings stay capped at 200; totals complete; an undisplayed blocker still blocks; explicit truncation; deterministic | Behaviour already held at `f78c085`; the validation response contract now refines it: displayed counts must be a prefix of the totals; `truncated` and `publishable` must agree with the totals; order and levels are fixed | approved; verified and tightened       |
+| G-413.2 | Confirmer not in the snapshot; its provenance must not be silently lost; no new schema in this amendment                        | Existing audit trail inspected; evidence test `publication-provenance.db.test.ts`; the snapshot-to-provenance linkage is missing                                                                                            | approved; residual **G-414**           |
+| G-413.3 | The selection blocker is structural, not availability                                                                           | Already structural; code `selection_unsatisfiable` kept (stable); contract and policy wording state it; tests separate it from availability                                                                                 | approved; verified                     |
+| G-413.4 | Alt text for images exposed in a locale; use a fallback only where a contract defines one; invent none                          | No menu-content fallback contract exists; the blocker applies in each locale the snapshot carries; untranslated locales are warnings only                                                                                   | approved; verified; residual **G-415** |
+| G-413.5 | An empty active menu is a warning; empty categories keep theirs; neither blocks                                                 | New code `empty_menu` (warning), before `empty_category`                                                                                                                                                                    | approved; implemented                  |
+| G-412   | Both limits are final for 8a.1, enforced independently; no representation change, no compression                                | Unchanged; boundary tests re-run                                                                                                                                                                                            | owner-confirmed                        |
+
+The refusal kinds `publication_blocked` and `fingerprint_stale` stay as proposed above; they take
+effect only with the publishing operation (8a.2).
+
 Details: [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md).
 **The specification PDFs are not modified.**
