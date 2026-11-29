@@ -806,20 +806,44 @@ real owner sessions, PostgreSQL as the restricted runtime role):
 
 **Mutation checks** (each made temporarily, the API tests run, then reverted):
 
-| Change                                        | Failing tests               |
-| --------------------------------------------- | --------------------------- |
-| `OwnerGuard` removed                          | 92                          |
-| Path-locale check removed                     | 1                           |
-| Query-string check removed                    | 1                           |
-| Settings `PUT` always creates                 | 2                           |
-| Missing locales not filled as `untranslated`  | 1                           |
-| 409 mapping removed                           | 2                           |
-| Reorder returns 200 with a body               | 1                           |
-| Account read from the body before the session | **0, an equivalent mutant** |
+| Change                                        | Failing tests                                                        |
+| --------------------------------------------- | -------------------------------------------------------------------- |
+| `OwnerGuard` removed                          | 92                                                                   |
+| Path-locale check removed                     | 1                                                                    |
+| Query-string check removed                    | 1                                                                    |
+| Settings `PUT` always creates                 | 2                                                                    |
+| Missing locales not filled as `untranslated`  | 1                                                                    |
+| 409 mapping removed                           | 2                                                                    |
+| Reorder returns 200 with a body               | 1                                                                    |
+| Account read from the body before the session | **0 at M4.4; 1 after the follow-up test (see the correction below)** |
 
-The last survives because every body passes a strict M4.1 schema before use, so a body carrying
-an account field is refused with 400 either way. Tests for that refusal (four field names) were
-added.
+**Correction (M4.4 verification review, owner-authorized follow-up).** The account-from-body
+mutant was reported here as "equivalent". **That was wrong.**
+
+- **What was right:** every route that takes a body validates it with a strict M4.1 schema
+  before use, so on PUT, POST and PATCH a body carrying an account field is refused with 400.
+  Tests for that refusal (four field names) were added at M4.4.
+- **What was wrong:** the five GET routes do not validate a body. HTTP allows a body on a GET,
+  and the API's JSON body parser parses it.
+  - Under the mutant, a GET carrying the victim's account id on the victim's slug ran as the
+    victim. It returned the victim's menu: a cross-tenant read.
+  - The 93 M4.4 tests never sent a GET body, because `fetch` cannot, so the mutant survived.
+  - The mutation therefore revealed a **missing regression test**, not an equivalence.
+- **The shipped code is not affected.** `actor()` takes the account only from the verified
+  session principal set by `OwnerGuard`. No GET handler takes a body. The controller passes
+  `req.body` only to the service, which validates it.
+- **The follow-up test:** "a GET body naming the victim account cannot make the request run as
+  that account" (`menu-owner-api.db.test.ts`, now 94 tests). It uses `node:http` to send GET
+  requests with a JSON body naming the victim's account and tenant, with the attacker's valid
+  owner session. It requires:
+  - 404, with no victim data, on the victim's slug (menu list, menu tree, categories, settings);
+  - only the attacker's own empty list on the attacker's own slug;
+  - no write for either tenant;
+  - the victim's own session still able to read its menu, so the setup is meaningful.
+- **Result:** run against the exact mutation, the test **failed**, the mutant returning
+  200 with the victim's menu, while the other 93 passed. The original controller was then
+  restored (SHA-256 matched) and all 94 tests passed. The mutant is now **detected**.
+- M4.5 has not started.
 
 **Not done (out of scope):** M4.5 (the adversarial milestone) and M4.6 (closure). No public
 route, publishing, UI or other excluded feature.

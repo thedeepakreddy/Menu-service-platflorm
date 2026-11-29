@@ -3,6 +3,7 @@
 // HTTP, with real server-side owner sessions, to the real database as the restricted runtime
 // role. The cluster superuser only seeds accounts, tenants and sessions, and inspects results.
 import { readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -366,7 +367,120 @@ describe('tenant authorization: slug, membership and lifecycle, re-checked serve
   });
 });
 
+/**
+ * A GET request carrying a JSON body. `fetch` refuses to send one, but HTTP allows it and the API's
+ * JSON body parser parses it, so a client can. Sent with node:http to the real application.
+ */
+function getWithBody(path: string, body: unknown, headers: Record<string, string>): Promise<Res> {
+  const payload = JSON.stringify(body);
+  const url = new URL(`${api.url}${path}`);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        method: 'GET',
+        hostname: url.hostname,
+        port: url.port,
+        path: `${url.pathname}${url.search}`,
+        headers: {
+          ...headers,
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(payload)),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let parsed: unknown;
+          try {
+            parsed = text === '' ? undefined : (JSON.parse(text) as unknown);
+          } catch {
+            parsed = text;
+          }
+          const h = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) {
+            if (typeof v === 'string') h.set(k, v);
+          }
+          resolve({ status: res.statusCode ?? 0, body: parsed, text, headers: h });
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end(payload);
+  });
+}
+
 describe('spoofing: tenant and account never come from the client', () => {
+  it('a GET body naming the victim account cannot make the request run as that account', async () => {
+    // Victim: its own tenant, owner account and menu. Attacker: an owner of another tenant, with
+    // a valid session, who knows the victim's slug, account id and menu id.
+    const victim = await owner();
+    const { menu } = await tree(victim);
+    await adminQuery(
+      adminUrl,
+      "UPDATE app.menu_texts SET name = 'Victim secret menu' WHERE menu_id = $1",
+      [menu.id],
+    );
+    const attacker = await owner();
+    const identityClaim = {
+      accountId: victim.accountId,
+      account_id: victim.accountId,
+      actorAccountId: victim.accountId,
+      tenantId: victim.tenantId,
+    };
+    const writesBefore = await activity(victim);
+    const rowsBefore = await adminQuery<{ n: number }>(
+      adminUrl,
+      'SELECT (SELECT count(*) FROM app.menus WHERE tenant_id = $1) + (SELECT count(*) FROM app.menu_activity WHERE tenant_id = $1) AS n',
+      [victim.tenantId],
+    );
+    // The body really is delivered and parsed: the same channel carries a refused body on a write.
+    const parsedProbe = await call(attacker, 'POST', 'menus', {
+      text: name('X'),
+      ...identityClaim,
+    });
+    expectError(parsedProbe, 400, 'BAD_REQUEST');
+
+    // 1. On the victim's slug: the attacker's session is not a member, whatever the body says.
+    for (const p of ['menus', `menus/${menu.id}`, `menus/${menu.id}/categories`, 'menu/settings']) {
+      const r = await getWithBody(
+        `/owner/tenants/${victim.slug}/${p}`,
+        identityClaim,
+        bffHeaders(attacker.token),
+      );
+      expectError(r, 404, 'NOT_FOUND');
+      expect(r.text).not.toContain('Victim secret menu');
+      expect(r.text).not.toContain(menu.id);
+    }
+    // 2. On the attacker's own slug: the session identity stays authoritative; the attacker sees
+    //    only its own (empty) menu list, never the victim's data.
+    const own = await getWithBody(
+      `/owner/tenants/${attacker.slug}/menus`,
+      identityClaim,
+      bffHeaders(attacker.token),
+    );
+    expect(own.status).toBe(200);
+    expect(own.body).toEqual([]);
+    expect(own.text).not.toContain('Victim secret menu');
+    // 3. Nothing was written for either tenant.
+    expect(await activity(victim)).toEqual(writesBefore);
+    expect(
+      (
+        await adminQuery<{ n: number }>(
+          adminUrl,
+          'SELECT (SELECT count(*) FROM app.menus WHERE tenant_id = $1) + (SELECT count(*) FROM app.menu_activity WHERE tenant_id = $1) AS n',
+          [victim.tenantId],
+        )
+      ).rows,
+    ).toEqual(rowsBefore.rows);
+    expect((await activity(attacker)).map((a) => a.action)).toEqual(['settings.created']);
+    // 4. The victim still sees its own menu with its own session (the setup is meaningful).
+    const legit = await call(victim, 'GET', `menus/${menu.id}`);
+    expect(legit.status).toBe(200);
+    expect(legit.text).toContain('Victim secret menu');
+  });
+
   it('a tenant id in a body is rejected (strict schemas), in a header ignored, in a query rejected', async () => {
     const a = await owner();
     const b = await owner();

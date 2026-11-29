@@ -929,15 +929,15 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 
 **M4.4 local verification** (this session, on the M4.4 commit's tree):
 
-| Gate                | Result                                                   |
-| ------------------- | -------------------------------------------------------- |
-| `pnpm format:check` | pass                                                     |
-| `pnpm lint`         | pass (zero warnings)                                     |
-| `pnpm typecheck`    | pass                                                     |
-| `pnpm test`         | 622 passed (60 + 229 + 237 + 96)                         |
-| `pnpm test:db`      | 445 passed (was 352; +93 owner API)                      |
-| `pnpm arch`         | 0 violations (216 modules); D-430 real-tree probe caught |
-| `pnpm build`        | pass                                                     |
-| `pnpm test:e2e`     | 216 passed                                               |
-| Mutation checks     | 7 of 8 caught; 1 equivalent mutant explained (plan §10e) |
-| Specification PDFs  | unchanged                                                |
+| Gate                | Result                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                                                                                       |
+| `pnpm lint`         | pass (zero warnings)                                                                                                                                       |
+| `pnpm typecheck`    | pass                                                                                                                                                       |
+| `pnpm test`         | 622 passed (60 + 229 + 237 + 96)                                                                                                                           |
+| `pnpm test:db`      | 445 passed (was 352; +93 owner API)                                                                                                                        |
+| `pnpm arch`         | 0 violations (216 modules); D-430 real-tree probe caught                                                                                                   |
+| `pnpm build`        | pass                                                                                                                                                       |
+| `pnpm test:e2e`     | 216 passed                                                                                                                                                 |
+| Mutation checks     | 7 of 8 caught at M4.4. The survivor was **not** equivalent: a GET-body identity test was missing. The follow-up test now detects it (plan §10e correction) |
+| Specification PDFs  | unchanged                                                                                                                                                  |
