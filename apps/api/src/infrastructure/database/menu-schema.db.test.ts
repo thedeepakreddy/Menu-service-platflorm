@@ -240,7 +240,8 @@ describe('migration 0008 on a fresh database', () => {
       const otherOwner = new URL(ownerUrl);
       otherOwner.pathname = `/${name}`;
       const result = await migrate(otherOwner.toString(), migrationsDir);
-      expect(result.applied).toEqual(['0008_menu_domain.sql']);
+      // 0009 (M4.3) follows 0008 in the real directory.
+      expect(result.applied).toEqual(['0008_menu_domain.sql', '0009_menu_concurrency.sql']);
       const after = await adminQuery(
         otherAdmin.toString(),
         `SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -248,6 +249,78 @@ describe('migration 0008 on a fresh database', () => {
         [[...MENU_TABLES]],
       );
       expect(after.rowCount).toBe(MENU_TABLES.length);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      await adminQuery(adminUrl, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    }
+  });
+});
+
+describe('migration 0009 (M4.3, G-409) on a fresh database', () => {
+  it('adds the tenant key, defers the actor key and guards the currency trigger', async () => {
+    const { rows } = await adminQuery<{ name: string; deferrable: boolean; deferred: boolean }>(
+      adminUrl,
+      `SELECT conname AS name, condeferrable AS deferrable, condeferred AS deferred
+       FROM pg_constraint WHERE conrelid = 'app.menu_activity'::regclass AND contype = 'f'
+       ORDER BY conname`,
+    );
+    expect(rows).toEqual([
+      { name: 'menu_activity_actor_fk', deferrable: true, deferred: true },
+      { name: 'menu_activity_tenant_fk', deferrable: false, deferred: false },
+    ]);
+    const fn = await adminQuery<{ body: string; owner: string; secdef: boolean }>(
+      adminUrl,
+      `SELECT prosrc AS body, pg_get_userbyid(proowner) AS owner, prosecdef AS secdef
+       FROM pg_proc WHERE proname = 'menu_currency_lock'`,
+    );
+    expect(fn.rows[0]).toMatchObject({ owner: 'app_owner', secdef: false });
+    expect(fn.rows[0]?.body).toMatch(/PTM05/);
+    expect(fn.rows[0]?.body).toMatch(/PTM03/);
+  });
+
+  it('is atomic: a failure late in 0009 leaves 0008 as it was, and the real 0009 then applies', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migrations-0009-'));
+    const name = `platform_test_m43_${String(process.pid)}`;
+    try {
+      for (const file of readdirSync(migrationsDir).filter((f) => f < '0009')) {
+        copyFileSync(join(migrationsDir, file), join(dir, file));
+      }
+      const real = readFileSync(join(migrationsDir, '0009_menu_concurrency.sql'), 'utf8');
+      writeFileSync(join(dir, '0009_menu_concurrency.sql'), `${real}\nSELECT 1 / 0;\n`);
+      await expect(provisionDatabase(adminUrl, name, dir)).rejects.toThrow();
+
+      const otherAdmin = new URL(adminUrl);
+      otherAdmin.pathname = `/${name}`;
+      const keys = async () =>
+        (
+          await adminQuery<{ name: string; deferred: boolean }>(
+            otherAdmin.toString(),
+            `SELECT conname AS name, condeferred AS deferred FROM pg_constraint
+             WHERE conrelid = 'app.menu_activity'::regclass AND contype = 'f' ORDER BY conname`,
+          )
+        ).rows;
+      expect(await keys()).toEqual([{ name: 'menu_activity_actor_fk', deferred: false }]);
+      const body = await adminQuery<{ body: string }>(
+        otherAdmin.toString(),
+        "SELECT prosrc AS body FROM pg_proc WHERE proname = 'menu_currency_lock'",
+      );
+      expect(body.rows[0]?.body).not.toMatch(/PTM05/);
+      const applied = await adminQuery<{ name: string }>(
+        otherAdmin.toString(),
+        'SELECT name FROM migrations.applied ORDER BY name',
+      );
+      expect(applied.rows.map((r) => r.name)).toContain('0008_menu_domain.sql');
+      expect(applied.rows.map((r) => r.name)).not.toContain('0009_menu_concurrency.sql');
+
+      const otherOwner = new URL(ownerUrl);
+      otherOwner.pathname = `/${name}`;
+      expect((await migrate(otherOwner.toString(), migrationsDir)).applied).toEqual([
+        '0009_menu_concurrency.sql',
+      ]);
+      expect(await keys()).toEqual([
+        { name: 'menu_activity_actor_fk', deferred: true },
+        { name: 'menu_activity_tenant_fk', deferred: false },
+      ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
       await adminQuery(adminUrl, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);

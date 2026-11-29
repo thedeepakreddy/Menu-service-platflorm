@@ -7,9 +7,12 @@
 - The revised plan and decisions D-422 – D-430 are approved in principle, with the owner's
   amendments (owner, 2026-11-28).
 - M4.1 (contracts) is accepted: `eb993f4`, CI #44 (owner, 2026-11-28).
-- **Authorized:** **M4.2 only** (database schema, migration and tenant isolation; §10c).
+- M4.2 (database schema, migration and tenant isolation, §10c) is accepted: `fa25238`, CI #45
+  (owner, 2026-11-28).
+- **Authorized:** **M4.3 only** (domain services and transactional operations; §10d), with the
+  owner's final decisions Q1 – Q4 and the contract amendment (2026-11-28).
 - **Not authorized:**
-  - M4.3 onward, each of which needs the owner's review of the previous milestone;
+  - M4.4 onward, each of which needs the owner's review of the previous milestone;
   - Phase 8a and Phase 5;
   - merge, deployment, release and provisioning.
 
@@ -165,11 +168,12 @@ contracts count code points explicitly, so contract and database agree.
   Basic Multilingual Plane, such as emoji. Phase 2 is unchanged.
 - The database enforces the same limits as CHECK constraints (M4.2).
 
-## 6. Resource caps (proposed; justified; **not enforced before M4.3 approval**)
+## 6. Resource caps (approved for M4.3 and enforced; active records only)
 
-These are per-tenant safeguards, not product quotas. M4.1 introduces none of them: the contracts
-bound only the size of a single request. Each cap is enforced only if the owner confirms it at
-the M4.3 gate.
+These are per-tenant safeguards, not product quotas. The owner approved them for M4.3
+(2026-11-28, Q2): **only active records count**; create and restore are checked
+(`limit_reached`); archive frees capacity. They are enforced in the write transaction under the
+parent's lock (§10d). Changing a value needs separate approval.
 
 | Cap                      | Proposed | Justification                                                                                                              |
 | ------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -179,8 +183,8 @@ the M4.3 gate.
 | Categories per menu      | 200      | Bounds one menu tree read and a reorder list (one 32 KB request carries about 200 ids and versions).                       |
 | Items per category       | 300      | Bounds a category reorder list. The same request-size reasoning as above; a reorder of more siblings would need paging.    |
 
-If the owner prefers no caps, the reorder and read operations need pagination, which would be a
-plan change at M4.3.
+`max_select` stays at most 30 (plan §5), and at most the number of active options of an active
+group (§10d).
 
 ## 7. D-430 module rule and composition-root exception
 
@@ -275,6 +279,28 @@ later phases) are outside Phase 4. Publishing moves to 8a.
 | SRC-421 | Deferred constraints and rollback                                                            | ordering (rollback)                                         |
 | SRC-422 | Plain-SQL migration, atomic, fresh-database verified                                         | migration 0008 on a fresh database                          |
 
+**M4.3 (services) coverage.** Code in `apps/api/src/modules/menu/`, migration 0009; tests in
+`menu.service.db.test.ts` (S), `menu-concurrency.db.test.ts` (C), `menu-errors.test.ts` (E).
+
+| ID      | M4.3 implementation                                                          | Tests                                       |
+| ------- | ---------------------------------------------------------------------------- | ------------------------------------------- |
+| SRC-401 | Category create, text, archive, restore, reorder; depth; caps                | S categories; C races                       |
+| SRC-403 | Archive and restore only; `active_children`; `archived_parent`               | S menus, categories, groups; C archive race |
+| SRC-404 | Item create, update, move, availability, text, archive, restore              | S items                                     |
+| SRC-405 | Price validity via the triggers; error mapping                               | S items, options; E                         |
+| SRC-406 | Currency lock; precision; concurrency                                        | S settings; C currency races                |
+| SRC-407 | Group and option operations; selection rules; `max_select` vs active options | S groups; C selection race                  |
+| SRC-408 | Availability for items and options                                           | S items, options                            |
+| SRC-409 | Confirmation with provenance; history by trigger; revocation race            | S allergens; C G-409                        |
+| SRC-411 | Media with alt text on every text record (Q4)                                | S items                                     |
+| SRC-412 | Dense positions; reorder with exact sibling set and versions                 | S menus, categories; C positions            |
+| SRC-414 | Text saves per locale; states `draft`/`reviewed`                             | S menus, reads                              |
+| SRC-416 | Tenant and membership re-check under the tenant lock; not-found everywhere   | S authorization; C G-409                    |
+| SRC-417 | Optimistic concurrency on every mutation                                     | S (version conflicts)                       |
+| SRC-418 | Activity first, in the same transaction; successful changes only             | S rollback and activity                     |
+| SRC-419 | Domain errors mapped to P-108 codes (with the amendment)                     | E; contracts test                           |
+| SRC-421 | One transaction per operation; rollback of multi-statement failures          | S rollback                                  |
+
 ## 10. Milestones
 
 | Milestone | Scope                                                                                           | Status                                                |
@@ -283,8 +309,8 @@ later phases) are outside Phase 4. Publishing moves to 8a.
 | D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                                              |
 | Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                                     |
 | M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | accepted (`eb993f4`, CI #44)                          |
-| M4.2      | Migration, RLS, grants, catalog                                                                 | implemented (§10c); awaiting owner review (M4.2 gate) |
-| M4.3      | Module operations                                                                               | not authorized                                        |
+| M4.2      | Migration, RLS, grants, catalog                                                                 | accepted (`fa25238`, CI #45)                          |
+| M4.3      | Module operations                                                                               | implemented (§10d); awaiting owner review (M4.3 gate) |
 | M4.4      | Owner API, contract document, D-430 rule                                                        | not authorized                                        |
 | M4.5      | Adversarial suite                                                                               | not authorized                                        |
 | M4.6      | Closure candidate                                                                               | not authorized                                        |
@@ -503,6 +529,179 @@ narrowest reading the plan allowed.
   - A currency change under REPEATABLE READ or SERIALIZABLE racing a new price. `withTenant()`
     uses READ COMMITTED, where `FOR SHARE` serialises the two.
 - G-410: the service-level rules listed above, which M4.3 must implement and test.
+
+## 10d. M4.3 log: domain services and transactional operations
+
+**Authority:** the owner's M4.3 authorization and final decisions (2026-11-28):
+
+- **Q1:** refuse to archive a parent that still has active children (`active_children`); no
+  cascade.
+- **Q2:** caps count active records only.
+- **Q3:** migration 0009.
+- **Q4:** alt text on every text record when media is attached.
+- **Contract amendment:** `limit_reached` and `active_children`.
+- **Approved defaults:** listed below.
+
+**Delivered:** `apps/api/src/modules/menu/` and migration `0009_menu_concurrency.sql`.
+
+- **Files:**
+  - `menu.service.ts`: the operations and reads;
+  - `menu-transaction.ts`: the transaction sequence and locking convention;
+  - `menu-errors.ts`: error kinds and the database mapping;
+  - `menu-caps.ts`;
+  - `menu.module.ts` and `index.ts`.
+- **Not delivered (M4.4):** no controller, and the module is not registered in the application.
+
+**Operations.** Each is one `withTenant()` transaction as the restricted runtime role, and each
+validates its input with the M4.1 contract.
+
+| Area     | Operations                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Settings | create; update (currency, source locale)                                                                |
+| Menus    | create; save text; archive; restore; reorder                                                            |
+| Category | create (top level or under a top-level category); save text; archive; restore; reorder                  |
+| Items    | create; update (category move, price, media, flags); availability; save text; archive; restore; reorder |
+| Groups   | create with options; update selection rules; save text; archive; restore; reorder                       |
+| Options  | create; update (delta, availability); save text; archive; restore; reorder                              |
+| Allergen | confirm (first or repeated; `expectedVersion: null` for a first confirmation)                           |
+| Reads    | settings; menu list; menu tree (texts, items, allergens, groups, options)                               |
+
+**Transaction sequence** (`MenuTx`, the only implementation):
+
+1. READ COMMITTED is required; any other level is refused.
+2. The activity records are inserted first.
+3. Tenant status and membership status are re-checked; otherwise `not_found`.
+4. Parent rows are locked top-down.
+5. The operation runs.
+
+A failure anywhere rolls everything back, activity records included.
+
+**Locking convention:**
+
+- **Order:** tenant row (key share, from the activity foreign key) → the tenant's menu list (a
+  transaction advisory lock) → menu → top-level category → second-level category → item → group
+  → option.
+- Two records of the same kind are locked in id order; an item move locks the top-level category
+  first.
+- Every sibling-scope change is made under its parent's lock: create, archive (with gap
+  compaction), restore, reorder, cap checks and child checks.
+- **Advisory key:** `hashtextextended('app.menus:list:' || tenant_id, 0)`. A collision only makes
+  one tenant wait for another; it grants nothing.
+
+**G-409: revocation and tenant status (resolved, with a stated dependency):**
+
+- **Mechanism:** migration 0009 adds `menu_activity_tenant_fk`. Because the activity insert comes
+  first, every menu write holds a `FOR KEY SHARE` lock on the tenant row until it commits.
+- **Why it covers revocation:** every Phase 2 path that ends an owner's authority over an active
+  tenant locks that row `FOR UPDATE` first (suspension, retirement, owner revocation, ownership
+  transfer), and that conflicts with the key-share lock.
+  - Account deactivation and identity unlinking are refused while the account owns an active
+    tenant.
+- **Ordering:** a status change in progress makes the menu write wait. The write then re-reads,
+  with a fresh snapshot, and refuses. A status change that starts later waits for the write to
+  commit.
+- **No deadlock:** the actor key is deferred to commit, so the membership is locked after the
+  tenant, the same order as the operator paths.
+- **Tests (real operator functions as `app_operator`):**
+  - a confirmation in flight blocks a suspension, and also an ownership transfer; the
+    confirmation commits first;
+  - a suspension in flight, and also a transfer, blocks a confirmation, which is then refused
+    with nothing written;
+  - `FOR UPDATE NOWAIT` on the tenant row fails while a menu write is open;
+  - the actor key fails at commit, not at the statement.
+- **Regression guard:** a static test requires every function that updates tenant or
+  membership status to lock the tenant row first. A second test requires the account-level
+  changes to refuse an account that owns an active tenant.
+- **Limitation:** an owner session revoked (logout) while a request is already running is not
+  covered, the same as every existing owner route. The guarantee also depends on the Phase 2
+  locking order, which the static test guards.
+
+**G-409: currency change and price writes (resolved):**
+
+- **READ COMMITTED (the level `withTenant()` uses):** the M4.2 triggers serialise the two writes.
+  - A currency change in flight makes a price write wait; the write is then refused
+    (`currency_precision`).
+  - An item price, or a non-zero option delta, in flight makes a currency change wait; it is
+    then refused (`currency_locked`).
+- **Other levels:** 0009 makes the lock trigger refuse a currency change outside READ COMMITTED
+  (`PTM05`). This closes the snapshot race reproduced in M4.3, where HUF ended up with an amount
+  of 1999.
+- Tests run real overlapping transactions at READ COMMITTED, REPEATABLE READ and SERIALIZABLE.
+
+**G-410 rules (resolved, in the service under the locks above):**
+
+| Rule                                     | Enforcement                                                                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Alt text with media (Q4)                 | Every text record needs alt text to attach media; a text save or clear without it is refused while media is attached; removing media lifts the rule; restore revalidates |
+| `max_select` ≤ active options            | Group create, update and restore; option archive (for an active group)                                                                                                   |
+| No active child under an archived parent | Archive refused with `active_children` (Q1); create, restore and move into an archived parent refused with `archived_parent`; both under the parent's lock               |
+| Dense positions                          | 0 … n−1: create and restore append, archive and move close the gap, reorder must name exactly the active siblings at their versions                                      |
+| Tenant active, member active             | Re-checked in every transaction after the tenant lock                                                                                                                    |
+| Caps (§6, Q2)                            | Create and restore; active records only; under the parent lock or the menu-list lock                                                                                     |
+| Money, allergen provenance               | M4.2 triggers (precision, lock, active confirmer, server time, history). The service never writes history.                                                               |
+
+**Approved defaults, as implemented:**
+
+- A text save takes the owning record's `expectedVersion` and increments both that record's and
+  the text's version.
+- Every change increments a record's version, including position changes from compaction.
+- Creating a modifier group records one activity entry for the group and one for each option.
+- Reorder activity references the parent scope (the tenant's settings for menus).
+
+**Interpretations for owner review** (not among the approved defaults):
+
+1. **Archived records stay editable** (texts, prices, selection rules, availability). Only
+   restore changes their status, and they cannot receive new children.
+   - The approved archive and restore procedure for a required group needs this: its selection
+     rules are lowered while it is active, or raised while it is archived.
+2. **Allergen facts may be confirmed on an archived item**, so safety facts can be kept current
+   before a restore. Allergen facts have no status and are not children under Q1.
+3. **Malformed path identifiers are `not_found`, not `invalid_request`,** so a malformed id and
+   an unknown id are indistinguishable.
+
+**Error mapping** (`menu-errors.ts`; unit-tested):
+
+| Database error                               | Domain kind                        |
+| -------------------------------------------- | ---------------------------------- |
+| `PTM01`                                      | `currency_not_set`                 |
+| `PTM02`                                      | `currency_precision`               |
+| `PTM03`                                      | `currency_locked`                  |
+| `PTM04`                                      | `not_found`                        |
+| Position unique violation                    | `position_conflict`                |
+| Other unique violation                       | `version_conflict`                 |
+| Selection CHECK                              | `invalid_selection_rules`          |
+| Other CHECK                                  | `invalid_request`                  |
+| Depth foreign key                            | `category_depth_exceeded`          |
+| Other foreign key                            | `not_found`                        |
+| Deadlock or serialization failure            | `version_conflict`                 |
+| `PTM05`, `PTX01`, `PTX02`, permission denied | stay internal (programming errors) |
+
+**Evidence (this session):**
+
+- `menu.service.db.test.ts` (41 tests): authorization (unknown, non-member, revoked, suspended,
+  retired, malformed), cross-tenant, missing tenant context, isolation level, settings, menus,
+  categories, items, groups and options, allergens, rollback and activity, reads.
+- `menu-concurrency.db.test.ts` (16 tests): G-409 races, caps, positions, parent/child and
+  selection rules under concurrent writers. Six consecutive runs: all green.
+- `menu-errors.test.ts`: 22 unit tests.
+- **0009:** fresh-database and atomic-failure tests (`menu-schema.db.test.ts`, +2); a catalog
+  rule and an adversarial test for both keys.
+
+**Mutation checks** (each made temporarily, the tests run, then reverted):
+
+| Change                                        | Failing tests |
+| --------------------------------------------- | ------------- |
+| 0009 tenant foreign key removed               | 14            |
+| 0009 isolation guard removed                  | 1             |
+| Re-check after the tenant lock removed        | 2             |
+| Activity insert no longer first               | 10            |
+| Menu cap removed                              | 2             |
+| Category `active_children` check removed      | 2             |
+| Alt-text check on text save removed           | 1             |
+| `max_select` check on option archive removed  | 3             |
+| Parent lock on item create replaced by a read | 2             |
+| Reorder exact-set check removed               | 2             |
+| Menu-list advisory lock removed               | 1             |
 
 ## 11. Consistency verification (Step 2, before any code)
 

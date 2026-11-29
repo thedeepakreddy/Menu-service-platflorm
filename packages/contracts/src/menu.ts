@@ -430,6 +430,10 @@ export const MENU_ERROR_KINDS = [
   'currency_locked',
   'archived_parent',
   'alt_text_required',
+  // M4.3 amendment (owner, 2026-11-28): approved resource caps, and archiving a parent that
+  // still has active children (refused; no cascade).
+  'limit_reached',
+  'active_children',
 ] as const;
 export type MenuErrorKind = (typeof MENU_ERROR_KINDS)[number];
 
@@ -445,4 +449,6 @@ export const MENU_ERROR_CODES: Readonly<Record<MenuErrorKind, ErrorCode>> = {
   currency_locked: 'UNPROCESSABLE_ENTITY',
   archived_parent: 'UNPROCESSABLE_ENTITY',
   alt_text_required: 'UNPROCESSABLE_ENTITY',
+  limit_reached: 'UNPROCESSABLE_ENTITY',
+  active_children: 'UNPROCESSABLE_ENTITY',
 };

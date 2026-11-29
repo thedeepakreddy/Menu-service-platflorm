@@ -8,19 +8,19 @@ _Last updated: 2026-11-28_
 
 ## Phase ledger
 
-| Phase | Title                                    | Status                                                                                                                                                                                                    | Gate evidence                                                                                                  |
-| ----- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 0     | Reconnaissance & specification anchoring | verified — accepted by owner 2026-11-27                                                                                                                                                                   | Commit `b963239`; baseline below                                                                               |
-| 1     | Foundation                               | **CLOSED** 2026-11-27. Closure verification commit `c917c43` (clean room + CI #11 success). Independent audit PASS WITH CONDITIONS; conditions remediated; owner decisions reconciled                     | See "Phase 1 formal closure"                                                                                   |
-| 2     | Tenant & identity                        | **CLOSED** 2026-11-28 — **PASS WITH CONDITIONS**. Verified closure commit `8016cc8` (clean room + CI #27 success). Owner accepted R-01 – R-08 (Phase 2 only, not production approval); PP-01 – PP-11 open | See "Phase 2 formal closure"; [`audit/phase-2-remediation-report.md`](audit/phase-2-remediation-report.md) §26 |
-| 3     | Customer platform foundation             | **CLOSED** 2026-11-28 — accepted by the owner (D-042). Code commit `a9e27a2` (CI #39 success, clean room); closure documentation `d3a3a58` (CI #40 success). Residuals G-50 – G-57; PP-01 – PP-11 open    | See "Phase 3 formal closure"; [`audit/phase-3-report.md`](audit/phase-3-report.md)                             |
-| 4     | Menu domain                              | **in progress** — M4.0, D-420 and M4.1 accepted (M4.1: `eb993f4`, CI #44); decisions D-401 – D-430 approved (D-043); **M4.2 implemented, awaiting owner review** (M4.2 gate); M4.3+ not authorized        | [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md)                                                 |
-| 5     | Customer experience                      | not started; **not authorized**. Follows Phase 8a under the S-C amendment (D-044)                                                                                                                         | —                                                                                                              |
-| 6     | Owner workspace                          | not started                                                                                                                                                                                               | —                                                                                                              |
-| 7     | QR & promotions                          | not started                                                                                                                                                                                               | —                                                                                                              |
-| 8     | Publishing & analytics                   | split by D-044: **8a publishing core** follows Phase 4, needs its own gate, not authorized, not started; **8b analytics** keeps this position, not started                                                | [`architecture/phase-mapping.md`](architecture/phase-mapping.md)                                               |
-| 9     | Progressive AI & integrations            | not started                                                                                                                                                                                               | —                                                                                                              |
-| 10    | Release hardening                        | not started                                                                                                                                                                                               | —                                                                                                              |
+| Phase | Title                                    | Status                                                                                                                                                                                                                 | Gate evidence                                                                                                  |
+| ----- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 0     | Reconnaissance & specification anchoring | verified — accepted by owner 2026-11-27                                                                                                                                                                                | Commit `b963239`; baseline below                                                                               |
+| 1     | Foundation                               | **CLOSED** 2026-11-27. Closure verification commit `c917c43` (clean room + CI #11 success). Independent audit PASS WITH CONDITIONS; conditions remediated; owner decisions reconciled                                  | See "Phase 1 formal closure"                                                                                   |
+| 2     | Tenant & identity                        | **CLOSED** 2026-11-28 — **PASS WITH CONDITIONS**. Verified closure commit `8016cc8` (clean room + CI #27 success). Owner accepted R-01 – R-08 (Phase 2 only, not production approval); PP-01 – PP-11 open              | See "Phase 2 formal closure"; [`audit/phase-2-remediation-report.md`](audit/phase-2-remediation-report.md) §26 |
+| 3     | Customer platform foundation             | **CLOSED** 2026-11-28 — accepted by the owner (D-042). Code commit `a9e27a2` (CI #39 success, clean room); closure documentation `d3a3a58` (CI #40 success). Residuals G-50 – G-57; PP-01 – PP-11 open                 | See "Phase 3 formal closure"; [`audit/phase-3-report.md`](audit/phase-3-report.md)                             |
+| 4     | Menu domain                              | **in progress** — M4.0, D-420, M4.1 (`eb993f4`, CI #44) and M4.2 (`fa25238`, CI #45) accepted; decisions D-401 – D-430 approved (D-043); **M4.3 implemented, awaiting owner review** (M4.3 gate); M4.4+ not authorized | [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md)                                                 |
+| 5     | Customer experience                      | not started; **not authorized**. Follows Phase 8a under the S-C amendment (D-044)                                                                                                                                      | —                                                                                                              |
+| 6     | Owner workspace                          | not started                                                                                                                                                                                                            | —                                                                                                              |
+| 7     | QR & promotions                          | not started                                                                                                                                                                                                            | —                                                                                                              |
+| 8     | Publishing & analytics                   | split by D-044: **8a publishing core** follows Phase 4, needs its own gate, not authorized, not started; **8b analytics** keeps this position, not started                                                             | [`architecture/phase-mapping.md`](architecture/phase-mapping.md)                                               |
+| 9     | Progressive AI & integrations            | not started                                                                                                                                                                                                            | —                                                                                                              |
+| 10    | Release hardening                        | not started                                                                                                                                                                                                            | —                                                                                                              |
 
 ## Phase 0 baseline (inspected 2026-11-27)
 
@@ -853,13 +853,14 @@ including open owner decisions OD-1 and OD-2.
 
 ## Phase 4 — Menu domain: progress ledger
 
-| Milestone | Scope                                              | Commit / CI                           | Status                        |
-| --------- | -------------------------------------------------- | ------------------------------------- | ----------------------------- |
-| M4.0      | Reconnaissance and source reconciliation           | —                                     | accepted                      |
-| D-420     | Governance and configuration step                  | `7a95dac`, CI #41                     | accepted                      |
-| Records   | Governance reconciliation (D-043, D-044, plan)     | `a666081`, CI #42                     | done                          |
-| M4.1      | Contracts (`packages/contracts/src/menu.ts`)       | `032a0ed` CI #43; `eb993f4` CI #44    | accepted (closure: `eb993f4`) |
-| M4.2      | Migration 0008, RLS, grants, catalog, schema tests | this change (CI reported at the gate) | implemented; awaiting review  |
+| Milestone | Scope                                                   | Commit / CI                           | Status                        |
+| --------- | ------------------------------------------------------- | ------------------------------------- | ----------------------------- |
+| M4.0      | Reconnaissance and source reconciliation                | —                                     | accepted                      |
+| D-420     | Governance and configuration step                       | `7a95dac`, CI #41                     | accepted                      |
+| Records   | Governance reconciliation (D-043, D-044, plan)          | `a666081`, CI #42                     | done                          |
+| M4.1      | Contracts (`packages/contracts/src/menu.ts`)            | `032a0ed` CI #43; `eb993f4` CI #44    | accepted (closure: `eb993f4`) |
+| M4.2      | Migration 0008, RLS, grants, catalog, schema tests      | `fa25238`, CI #45                     | accepted                      |
+| M4.3      | Menu services, transactional operations, migration 0009 | this change (CI reported at the gate) | implemented; awaiting review  |
 
 **M4.2 implementation ledger** (details: [phase-4-plan §10c](architecture/phase-4-plan.md)):
 
@@ -886,3 +887,29 @@ including open owner decisions OD-1 and OD-2.
 | `pnpm build`        | pass                                          |
 | `pnpm test:e2e`     | 216 passed                                    |
 | Specification PDFs  | unchanged                                     |
+
+**M4.3 implementation ledger** (details: [phase-4-plan §10d](architecture/phase-4-plan.md)):
+
+| Requirement                                                 | Code paths                                                             | Tests                                                    | Status      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- | ----------- |
+| Menu, category, item, group, option and allergen operations | `apps/api/src/modules/menu/menu.service.ts`                            | `menu.service.db.test.ts`                                | implemented |
+| Transaction sequence and locking convention                 | `apps/api/src/modules/menu/menu-transaction.ts`                        | `menu.service.db.test.ts`; `menu-concurrency.db.test.ts` | implemented |
+| G-409 revocation and tenant-status race                     | `apps/api/migrations/0009_menu_concurrency.sql`; `menu-transaction.ts` | `menu-concurrency.db.test.ts`; catalog                   | implemented |
+| G-409 currency race                                         | `0009_menu_concurrency.sql` (isolation guard); 0008 triggers           | `menu-concurrency.db.test.ts`                            | implemented |
+| G-410 invariants and caps                                   | `menu.service.ts`; `menu-caps.ts`                                      | `menu.service.db.test.ts`; `menu-concurrency.db.test.ts` | implemented |
+| Error kinds and database mapping (contract amendment)       | `packages/contracts/src/menu.ts`; `menu-errors.ts`                     | `menu.test.ts`; `menu-errors.test.ts`                    | implemented |
+
+**M4.3 local verification** (this session, on the M4.3 commit's tree):
+
+| Gate                | Result                                                          |
+| ------------------- | --------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                            |
+| `pnpm lint`         | pass (zero warnings)                                            |
+| `pnpm typecheck`    | pass                                                            |
+| `pnpm test`         | 619 passed (60 + 229 + 237 + 93)                                |
+| `pnpm test:db`      | 352 passed (was 292; +41 service, +16 concurrency, +3 for 0009) |
+| `pnpm arch`         | 0 violations (214 modules)                                      |
+| `pnpm build`        | pass                                                            |
+| `pnpm test:e2e`     | 216 passed                                                      |
+| Mutation checks     | 11 of 11 caught (plan §10d)                                     |
+| Specification PDFs  | unchanged                                                       |

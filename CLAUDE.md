@@ -72,6 +72,13 @@ them, the documents in `docs/` win and this file should be corrected.
   the allergen trigger. A new append-only table or integrity trigger must be added to the
   catalog test's `APPEND_ONLY_TABLES` or `REQUIRED_TRIGGERS`. See
   `docs/architecture/phase-4-plan.md` §10c.
+- **Menu writes (Phase 4 M4.3, migration 0009).** Every menu write goes through `MenuTx`
+  (`apps/api/src/modules/menu/menu-transaction.ts`). It requires READ COMMITTED and inserts the
+  activity record first, which locks the tenant row (G-409). It then re-checks tenant and
+  membership status, and locks parents top-down. Keep that order in new operations. Phase 2
+  functions that change tenant or membership status must lock the tenant row `FOR UPDATE`
+  first; a test enforces this. Caps are in `menu-caps.ts` (owner-approved values). See
+  `docs/architecture/phase-4-plan.md` §10d.
 - **Login and sessions (D-030, D-032, D-034, D-038).** Standard OIDC via `openid-client` in
   `apps/web/src/auth/`; no identity-provider-specific code (ZITADEL specifics are configuration).
   After the code flow, the BFF sends the ID token and the access token once to the API's

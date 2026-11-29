@@ -236,6 +236,17 @@ async function catalogViolations(client: pg.Client): Promise<string[]> {
     }
   }
 
+  // G-409 (0009): the menu-write tenant lock and its lock order depend on these two keys.
+  const keys = await q<{ name: string; deferred: boolean }>(`
+      SELECT conname AS name, condeferred AS deferred FROM pg_constraint
+      WHERE conrelid = 'app.menu_activity'::regclass AND contype = 'f'
+        AND conname IN ('menu_activity_tenant_fk', 'menu_activity_actor_fk')`);
+  const key = (n: string) => keys.find((k) => k.name === n);
+  if (key('menu_activity_tenant_fk')?.deferred !== false)
+    v.push('menu_activity: the immediate tenant key (menu-write tenant lock) is missing');
+  if (key('menu_activity_actor_fk')?.deferred !== true)
+    v.push('menu_activity: the actor key is not deferred (lock order)');
+
   // Nobody may TRUNCATE menu data (TRUNCATE ignores RLS), and no application role may DELETE or
   // TRUNCATE anything in app (D-414; the runtime only archives).
   for (const t of await q<{ role: string; tbl: string; priv: string }>(`
@@ -548,6 +559,20 @@ describe('adversarial: the menu-domain catalog rules (0008, M4.2)', () => {
       'GRANT DELETE ON app.menus TO app_runtime',
       'table menus: app_runtime may DELETE',
       'REVOKE DELETE ON app.menus FROM app_runtime',
+    );
+  });
+
+  it('dropping the menu-write tenant key or un-deferring the actor key is flagged', async () => {
+    await flagged(
+      'ALTER TABLE app.menu_activity DROP CONSTRAINT menu_activity_tenant_fk',
+      'menu_activity: the immediate tenant key (menu-write tenant lock) is missing',
+      `ALTER TABLE app.menu_activity ADD CONSTRAINT menu_activity_tenant_fk
+       FOREIGN KEY (tenant_id) REFERENCES app.tenants (id)`,
+    );
+    await flagged(
+      'ALTER TABLE app.menu_activity ALTER CONSTRAINT menu_activity_actor_fk NOT DEFERRABLE',
+      'menu_activity: the actor key is not deferred (lock order)',
+      'ALTER TABLE app.menu_activity ALTER CONSTRAINT menu_activity_actor_fk DEFERRABLE INITIALLY DEFERRED',
     );
   });
 

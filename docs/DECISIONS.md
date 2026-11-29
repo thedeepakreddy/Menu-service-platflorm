@@ -1612,12 +1612,44 @@ reference. M4.2 only is authorized.
   - the catalog rule for INSERT-only policies.
 - New gaps: G-409 (races) and G-410 (rules left to the M4.3 service).
 
+**M4.2 closure (owner, 2026-11-28):** accepted on the reported implementation and CI evidence
+(`fa25238`, CI #45). M4.3 only is authorized.
+
+**M4.3 decisions (owner, 2026-11-28; final decisions on the pre-implementation report):**
+
+- **Q1:** archiving a parent that has active children is refused with `active_children`. There
+  is no cascade, and children are archived explicitly first.
+- **Q2:** caps count active records only. Create and restore are checked (`limit_reached`), and
+  archive frees capacity. The plan §6 values are approved for enforcement.
+- **Q3:** migration 0009 is approved:
+  - the activity tenant foreign key (tenant-row lock);
+  - the deferred actor foreign key (lock order);
+  - the currency-change isolation guard.
+- **Q4:** with media attached, every text record of the item needs alt text. This applies on
+  attach, text save, clear and restore.
+- **Contract amendment:** the error kinds `limit_reached` and `active_children`, both mapped to
+  the existing 422 code with the envelope unchanged.
+- **Approved defaults:**
+  - text saves use the owning record's version;
+  - versions increment on every change;
+  - positions are 0 … n−1;
+  - create and restore append, and archive closes the gap;
+  - a reorder needs exactly the active siblings;
+  - parents are locked FOR UPDATE, top-down;
+  - a transaction advisory lock protects the tenant's menu list;
+  - creating a group records one activity entry per record;
+  - minimal reads.
+- **Implementation:** recorded in [phase-4-plan §10d](architecture/phase-4-plan.md), with three
+  interpretations listed there for review.
+  - G-405, G-409 and G-410 are resolved there. G-409 has a stated dependency on the Phase 2
+    tenant-row locking order, guarded by a test.
+
 **Suspended and retired tenants:** they cannot manage menu data; the established
 indistinguishable 404 applies.
 
 **Not authorized by this decision:**
 
-- M4.3 and later milestones (each needs the owner's review of the previous one);
+- M4.4 and later milestones (each needs the owner's review of the previous one);
 - Phase 8a and Phase 5;
 - merge, deployment, release and provisioning.
 

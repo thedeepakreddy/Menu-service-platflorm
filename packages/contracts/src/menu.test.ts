@@ -403,4 +403,14 @@ describe('activity and errors (D-416, D-417, D-427)', () => {
     expect(MENU_ERROR_CODES.not_found).toBe('NOT_FOUND');
     expect(MENU_ERROR_CODES.invalid_request).toBe('BAD_REQUEST');
   });
+
+  it('the M4.3 amendment adds exactly limit_reached and active_children, both 422', () => {
+    expect(MENU_ERROR_KINDS).toHaveLength(13);
+    expect(MENU_ERROR_CODES.limit_reached).toBe('UNPROCESSABLE_ENTITY');
+    expect(MENU_ERROR_CODES.active_children).toBe('UNPROCESSABLE_ENTITY');
+    // The M4.1 mappings are unchanged.
+    expect(MENU_ERROR_CODES.position_conflict).toBe('CONFLICT');
+    expect(MENU_ERROR_CODES.archived_parent).toBe('UNPROCESSABLE_ENTITY');
+    expect(MENU_ERROR_CODES.alt_text_required).toBe('UNPROCESSABLE_ENTITY');
+  });
 });
