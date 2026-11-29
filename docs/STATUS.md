@@ -980,8 +980,26 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 | --------- | ----------------------------------------------------------- | ------------------------------------- | ----------------------------- |
 | 8a.0      | Read-only preflight (findings C-1 – C-9)                    | —                                     | decided by the owner (D-045)  |
 | 8a.1      | Contracts and validation policy (no persistence, no routes) | `f78c085`, CI #52                     | implemented; reviewed (G-413) |
-| 8a.1-R    | G-413 review amendments and verification                    | this change (CI reported at the gate) | implemented; awaiting review  |
-| 8a.2      | Persistence and the publishing transaction                  | —                                     | **not authorized**            |
+| 8a.1-R    | G-413 review amendments and verification                    | `eb486cd`, CI #53                     | implemented; accepted         |
+| 8a.2.0    | Persistence design and schema preflight (read-only)         | —                                     | decided by the owner (D-046)  |
+| 8a.2.1    | Publication persistence schema (migration 0010)             | this change (CI reported at the gate) | implemented; awaiting review  |
+| 8a.2.2+   | Coherent reader, publishing transaction, verification       | —                                     | **not authorized**            |
+
+**8a.2.1 local verification** (this session, on the 8a.2.1 tree; details:
+[policy §9](architecture/phase-8a-publication-policy.md), decisions: D-046):
+
+| Gate                | Result                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                                                                                                              |
+| `pnpm lint`         | pass (zero warnings)                                                                                                                                                              |
+| `pnpm typecheck`    | pass                                                                                                                                                                              |
+| `pnpm test`         | 694 passed (unchanged)                                                                                                                                                            |
+| `pnpm test:db`      | 512 passed (was 451; +61 publication schema)                                                                                                                                      |
+| `pnpm arch`         | 0 violations                                                                                                                                                                      |
+| `pnpm build`        | pass                                                                                                                                                                              |
+| `pnpm test:e2e`     | 216 passed                                                                                                                                                                        |
+| Mutation checks     | 29 of 30 schema mutants caught; 1 equivalent (the trigger function's `REVOKE … FROM PUBLIC`, already withheld by `app_owner`'s default privileges, which the catalog test checks) |
+| Specification PDFs  | unchanged                                                                                                                                                                         |
 
 **8a.1 implementation ledger** (details:
 [phase-8a-publication-policy](architecture/phase-8a-publication-policy.md)):

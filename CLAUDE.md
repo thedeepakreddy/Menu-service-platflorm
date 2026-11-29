@@ -79,6 +79,12 @@ them, the documents in `docs/` win and this file should be corrected.
   functions that change tenant or membership status must lock the tenant row `FOR UPDATE`
   first; a test enforces this. Caps are in `menu-caps.ts` (owner-approved values). See
   `docs/architecture/phase-4-plan.md` §10d.
+- **Publication schema (Phase 8a.2.1, migration 0010).** `app.menu_publications` and
+  `app.menu_publication_allergen_provenance` are append-only. The runtime may SELECT and INSERT
+  publications, and only INSERT provenance; it may never read provenance back. Do not add a
+  foreign key into an append-only table: the referenced table's owner would need UPDATE, which
+  `app_owner` must not have (D-035). Use a SECURITY INVOKER integrity trigger instead, as 0010
+  does (D-046). The database checks the snapshot's size, item count and SHA-256 fingerprint.
 - **Owner menu API (Phase 4 M4.4).** The canonical route contract is
   `docs/architecture/menu-owner-api.md`. The controller stays thin: no database access, no domain
   rule. The account comes from the session, the tenant from `:slug`. Routes outside that

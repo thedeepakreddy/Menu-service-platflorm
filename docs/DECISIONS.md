@@ -1775,3 +1775,31 @@ effect only with the publishing operation (8a.2).
 
 Details: [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md).
 **The specification PDFs are not modified.**
+
+## D-046
+
+**Title:** Phase 8a.2 owner decisions OD-1 – OD-4 and the Option B provenance links.
+**Status:** approved (owner), 2026-11-29: OD-1 – OD-4 in the Phase 8a.2.1 authorization after
+the 8a.2.0 preflight; Option B in the decision that followed the 8a.2.1 stop report.
+**Authority:** Doc 04 §8 (provenance "where the data model supports it"), §15, §21; Doc 05
+Phase 8; D-024, D-035 (B-04), D-045.
+
+| ID       | Decision                                                                                                                                                                                                                                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OD-1     | `menu.published` is recorded with the dedicated entity type `publication`; `entity_id` is the publication id. The activity record keeps its own identity `(tenant_id, id)`.                                                                                                                                    |
+| OD-2     | G-414 Option A: a relational, tenant-scoped provenance record per published allergen fact (publication, snapshot location, item, allergen, history row, state). The runtime may INSERT provenance and never SELECT, UPDATE, DELETE or TRUNCATE it.                                                             |
+| OD-3     | In the future publishing transaction, a stale fingerprint (409) is refused before a blocked publication (422).                                                                                                                                                                                                 |
+| OD-4     | Phase 8a.2 is persistence and domain only; owner routes need a separate authorized milestone.                                                                                                                                                                                                                  |
+| Option B | The provenance links to the two append-only tables (the publication and the allergen history row) are enforced by a SECURITY INVOKER, fail-closed integrity trigger instead of composite foreign keys. No UPDATE privilege is given to `app_owner`; the D-035 / B-04 append-only privilege model is unchanged. |
+
+**Why Option B (8a.2.1 stop report).** PostgreSQL checks a foreign key by locking the referenced
+row `FOR KEY SHARE` as the referenced table's owner, which needs UPDATE privilege. `app_owner`
+deliberately holds no UPDATE on append-only tables, so every insert was refused (reproduced in a
+rolled-back probe). The relational provenance model of OD-2 is unchanged; only the mechanism of
+those two links differs. The fact link (to `item_allergens`, which is not append-only) remains a
+composite foreign key, and the history unique key that existed only as a foreign-key target is
+not created.
+
+**Implementation:** migration `0010_menu_publication.sql` (8a.2.1); see
+[`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md) §9.
+**The specification PDFs are not modified.**

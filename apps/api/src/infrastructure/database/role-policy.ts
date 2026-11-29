@@ -52,6 +52,11 @@ export const EXPECTED_PRIVILEGES: Record<PoolRole, readonly string[]> = {
     'table:app.item_allergen_history:INSERT',
     'table:app.menu_activity:SELECT',
     'table:app.menu_activity:INSERT',
+    // Publication persistence (migration 0010, 8a.2.1): publications read and add only;
+    // provenance add only, never read back (OD-2, G-414).
+    'table:app.menu_publications:SELECT',
+    'table:app.menu_publications:INSERT',
+    'table:app.menu_publication_allergen_provenance:INSERT',
     'function:app.current_tenant_id:EXECUTE',
     'function:app.resolve_active_tenant:EXECUTE',
     'function:app.session_create:EXECUTE',

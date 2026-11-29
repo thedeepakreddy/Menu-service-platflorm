@@ -45,10 +45,19 @@ const FUNCTION_GRANTEES: Record<string, string[]> = {
   item_allergen_record_history: [],
   item_allergen_history_guard: [],
   menu_record_immutable: [],
+  // Publication provenance integrity trigger (0010, 8a.2.1, Option B): SECURITY INVOKER.
+  menu_publication_provenance_links: [],
 };
 
 /** Append-only tables (D-035 B-04; plan §8): no owner DML, refusing triggers. */
-const APPEND_ONLY_TABLES = ['operator_audit', 'item_allergen_history', 'menu_activity'];
+const APPEND_ONLY_TABLES = [
+  'operator_audit',
+  'item_allergen_history',
+  'menu_activity',
+  // Publication persistence (0010, 8a.2.1).
+  'menu_publications',
+  'menu_publication_allergen_provenance',
+];
 
 /** Menu-domain tables (0008): nobody, not even their owner, may TRUNCATE them (D-414). */
 const MENU_TABLES = [
@@ -66,6 +75,8 @@ const MENU_TABLES = [
   'item_allergens',
   'item_allergen_history',
   'menu_activity',
+  'menu_publications',
+  'menu_publication_allergen_provenance',
 ];
 
 /** Integrity triggers that must exist and stay enabled, by table. */
@@ -81,6 +92,12 @@ const REQUIRED_TRIGGERS: Record<string, string[]> = {
     'item_allergen_history_no_update_delete',
   ],
   menu_activity: ['menu_activity_no_truncate', 'menu_activity_no_update_delete'],
+  menu_publications: ['menu_publications_no_truncate', 'menu_publications_no_update_delete'],
+  menu_publication_allergen_provenance: [
+    'menu_publication_allergen_provenance_links',
+    'menu_publication_allergen_provenance_no_truncate',
+    'menu_publication_allergen_provenance_no_update_delete',
+  ],
 };
 
 /**

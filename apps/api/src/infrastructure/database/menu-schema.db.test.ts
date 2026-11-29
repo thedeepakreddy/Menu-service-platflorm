@@ -240,8 +240,12 @@ describe('migration 0008 on a fresh database', () => {
       const otherOwner = new URL(ownerUrl);
       otherOwner.pathname = `/${name}`;
       const result = await migrate(otherOwner.toString(), migrationsDir);
-      // 0009 (M4.3) follows 0008 in the real directory.
-      expect(result.applied).toEqual(['0008_menu_domain.sql', '0009_menu_concurrency.sql']);
+      // 0009 (M4.3) and 0010 (8a.2.1) follow 0008 in the real directory.
+      expect(result.applied).toEqual([
+        '0008_menu_domain.sql',
+        '0009_menu_concurrency.sql',
+        '0010_menu_publication.sql',
+      ]);
       const after = await adminQuery(
         otherAdmin.toString(),
         `SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -316,6 +320,7 @@ describe('migration 0009 (M4.3, G-409) on a fresh database', () => {
       otherOwner.pathname = `/${name}`;
       expect((await migrate(otherOwner.toString(), migrationsDir)).applied).toEqual([
         '0009_menu_concurrency.sql',
+        '0010_menu_publication.sql', // 8a.2.1 follows 0009 in the real directory
       ]);
       expect(await keys()).toEqual([
         { name: 'menu_activity_actor_fk', deferred: true },
