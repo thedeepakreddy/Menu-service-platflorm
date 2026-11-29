@@ -61,6 +61,15 @@ test('owner login, server-side session, and logout in a real browser', async ({
   page.on('request', (r) => {
     if (r.url().includes('/end_session')) endSession.push(r.url());
   });
+  // The page is already on the home URL, so waiting for that URL (or for the final response,
+  // which arrives before the new document commits) could return while the logout navigation
+  // (POST → provider end-session → home, one chain of HTTP redirects) is still in flight; the
+  // next evaluate would then race the commit. Wait for the main frame to commit the home
+  // document that follows the end-session request, then for that document to load.
+  const backHome = page.waitForEvent(
+    'framenavigated',
+    (frame) => frame === page.mainFrame() && frame.url() === `${WEB}/` && endSession.length > 0,
+  );
   await page.evaluate(() => {
     const form = document.createElement('form');
     form.method = 'POST';
@@ -68,8 +77,10 @@ test('owner login, server-side session, and logout in a real browser', async ({
     document.body.appendChild(form);
     form.submit();
   });
+  await backHome;
+  await page.waitForLoadState('load');
   await page.waitForURL(`${WEB}/`);
-  await expect.poll(() => endSession.length).toBeGreaterThan(0);
+  expect(endSession.length).toBeGreaterThan(0);
   expect(endSession[0]).toContain('client_id=owner-web');
   expect(endSession[0]).not.toContain('id_token_hint');
   expect((await context.cookies(WEB)).some((c) => c.name === '__Host-platform-session')).toBe(
