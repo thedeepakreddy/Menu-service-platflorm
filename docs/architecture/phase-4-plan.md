@@ -11,11 +11,14 @@
   (owner, 2026-11-28).
 - M4.3 (domain services and transactional operations, §10d) is accepted: `23ed521`, CI #46
   (owner, 2026-11-29).
-- **Authorized:** **M4.4 only** (the owner API; §10e and
-  [menu-owner-api.md](menu-owner-api.md)), under the owner's M4.4 authorization (2026-11-29).
+- M4.4 (the owner API; §10e and [menu-owner-api.md](menu-owner-api.md)) is accepted: `584d00f`,
+  CI #48, with the GET-body regression follow-up `f8e9c99`, CI #49.
+- M4.5 (adversarial verification) is complete: `baec68a`, CI #50
+  ([report](../audit/phase-4-m4.5-verification.md)).
+- **Phase 4 is CLOSED** (M4.6, 2026-11-29; [closure report](../audit/phase-4-closure-report.md)).
+  It is not production-ready: PP-01 – PP-11 remain open, and G-411 is an open owner decision.
 - **Not authorized:**
-  - M4.5 onward, each of which needs the owner's review of the previous milestone;
-  - Phase 8a and Phase 5;
+  - Phase 8a, Phase 5 and every later phase, each needing separate owner authorization;
   - merge, deployment, release and provisioning.
 
 **Authority:**
@@ -327,17 +330,17 @@ later phases) are outside Phase 4. Publishing moves to 8a.
 
 ## 10. Milestones
 
-| Milestone | Scope                                                                                           | Status                                                |
-| --------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| M4.0      | Reconnaissance and source reconciliation                                                        | accepted                                              |
-| D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                                              |
-| Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                                     |
-| M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | accepted (`eb993f4`, CI #44)                          |
-| M4.2      | Migration, RLS, grants, catalog                                                                 | accepted (`fa25238`, CI #45)                          |
-| M4.3      | Module operations                                                                               | accepted (`23ed521`, CI #46)                          |
-| M4.4      | Owner API, contract document, D-430 rule                                                        | implemented (§10e); awaiting owner review (M4.4 gate) |
-| M4.5      | Adversarial suite                                                                               | not authorized                                        |
-| M4.6      | Closure candidate                                                                               | not authorized                                        |
+| Milestone | Scope                                                                                           | Status                                                                |
+| --------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| M4.0      | Reconnaissance and source reconciliation                                                        | accepted                                                              |
+| D-420     | Governance and configuration (`7a95dac`, CI #41)                                                | accepted                                                              |
+| Records   | Governance reconciliation (this document, D-043, D-044, phase mapping, gaps)                    | done in this step                                                     |
+| M4.1      | Contracts: Zod schemas, validation, limits, currency definitions, allergen codes, error mapping | accepted (`eb993f4`, CI #44)                                          |
+| M4.2      | Migration, RLS, grants, catalog                                                                 | accepted (`fa25238`, CI #45)                                          |
+| M4.3      | Module operations                                                                               | accepted (`23ed521`, CI #46)                                          |
+| M4.4      | Owner API, contract document, D-430 rule                                                        | accepted (`584d00f`, CI #48; follow-up `f8e9c99`, CI #49)             |
+| M4.5      | Adversarial suite                                                                               | complete (`baec68a`, CI #50)                                          |
+| M4.6      | Closure candidate                                                                               | Phase 4 CLOSED ([closure report](../audit/phase-4-closure-report.md)) |
 
 ## 10a. M4.1 log: contracts
 
