@@ -49,6 +49,16 @@ const en = {
       'Opening hours, location and contact details haven’t been published here yet. Please ask a member of staff.',
     backHome: 'Back to home',
   },
+  menu: {
+    /** Shown before a "from" price (a prefix in both locales; nothing is interpolated). */
+    priceFrom: 'from',
+    priceOnRequest: 'Price on request',
+    unavailable: 'Currently unavailable',
+    emptySection: 'Nothing is listed in this section yet.',
+    emptyTitle: 'No dishes are listed yet',
+    emptyBody:
+      'This venue’s published menu doesn’t list any dishes or drinks at the moment. Please ask a member of staff.',
+  },
   notFound: {
     title: 'This page isn’t available',
     body: 'The address may be mistyped, or the venue may no longer use this page. Check the address, or scan the venue’s QR code again.',
@@ -98,6 +108,15 @@ const hu: Messages = {
     infoBody:
       'A nyitvatartás, a helyszín és az elérhetőség még nem került ide. Kérjük, érdeklődjön a személyzetnél.',
     backHome: 'Vissza a kezdőlapra',
+  },
+  menu: {
+    priceFrom: 'kezdő ár:',
+    priceOnRequest: 'Az árról érdeklődjön',
+    unavailable: 'Jelenleg nem elérhető',
+    emptySection: 'Ebben a részben még nincs tétel.',
+    emptyTitle: 'Még nincs feltüntetett tétel',
+    emptyBody:
+      'A hely közzétett étlapján jelenleg nem szerepel étel vagy ital. Kérjük, érdeklődjön a személyzetnél.',
   },
   notFound: {
     title: 'Ez az oldal nem érhető el',

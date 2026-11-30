@@ -2,7 +2,14 @@
 // time zone and currency.
 import { describe, expect, it } from 'vitest';
 
-import { formatDate, formatList, formatNumber, formatPrice, formatTime } from './format';
+import {
+  formatDate,
+  formatList,
+  formatMinorPrice,
+  formatNumber,
+  formatPrice,
+  formatTime,
+} from './format';
 
 // Intl uses narrow/no-break spaces in some outputs; compare with ordinary spaces.
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
@@ -21,6 +28,20 @@ describe('formatting', () => {
     expect(plain(formatPrice('en', 12.5, 'EUR'))).toBe('€12.50');
     expect(() => formatPrice('en', 1, 'eur')).toThrow(RangeError);
     expect(() => formatPrice('en', 1, '')).toThrow(RangeError);
+  });
+
+  it('minor-unit prices use the currency exponent exactly (Phase 5 Run 1; D-407, D-423)', () => {
+    expect(plain(formatMinorPrice('en', 905, 'EUR'))).toBe('€9.05');
+    expect(plain(formatMinorPrice('en', 5, 'EUR'))).toBe('€0.05');
+    expect(plain(formatMinorPrice('en', 0, 'EUR'))).toBe('€0.00');
+    // Values where floating-point division would round wrongly.
+    expect(plain(formatMinorPrice('en', 100_000_005, 'EUR'))).toBe('€1,000,000.05');
+    expect(plain(formatMinorPrice('en', 1_015, 'EUR'))).toBe('€10.15');
+    expect(plain(formatMinorPrice('hu', 249_000, 'HUF'))).toBe('2490 Ft');
+    expect(plain(formatMinorPrice('hu', 1_249_000, 'HUF'))).toBe('12 490 Ft');
+    for (const bad of [-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => formatMinorPrice('en', bad, 'EUR')).toThrow(RangeError);
+    }
   });
 
   it('dates and times use the given time zone, never the server’s', () => {

@@ -1,3 +1,6 @@
+import { CURRENCIES } from '@platform/contracts';
+import type { CurrencyCode } from '@platform/contracts';
+
 import type { Locale } from './messages';
 
 /**
@@ -18,6 +21,25 @@ export function formatNumber(locale: Locale, value: number): string {
 export function formatPrice(locale: Locale, amount: number, currency: string): string {
   if (!/^[A-Z]{3}$/.test(currency)) throw new RangeError('currency must be an ISO 4217 code');
   return new Intl.NumberFormat(INTL_LOCALE[locale], { style: 'currency', currency }).format(amount);
+}
+
+/**
+ * A price stored as integer minor units (D-407), formatted with the currency's ISO 4217 exponent
+ * from the contract (D-423). The amount is handed to Intl as an exact decimal string, so no
+ * floating-point division can change a price.
+ */
+export function formatMinorPrice(locale: Locale, amountMinor: number, currency: CurrencyCode) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
+    throw new RangeError('amountMinor must be a non-negative safe integer');
+  }
+  // Widened on purpose: every supported currency has exponent 2 today, but the rule is general.
+  const exponent: number = CURRENCIES[currency].exponent;
+  const digits = String(amountMinor).padStart(exponent + 1, '0');
+  const decimal =
+    exponent === 0 ? digits : `${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { style: 'currency', currency }).format(
+    decimal as `${number}`,
+  );
 }
 
 export function formatDate(locale: Locale, date: Date, timeZone: string): string {

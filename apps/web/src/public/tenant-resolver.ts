@@ -48,6 +48,23 @@ export function isCanonicalSlug(slug: string, rawSegment: string | undefined): b
   return tenantSlugSchema.safeParse(slug).success;
 }
 
+/**
+ * Request headers for a public API call. With the BFF credential, the visitor's address is
+ * forwarded so the API's per-visitor limit applies to the visitor (D-037). Nothing else from the
+ * visitor's request is forwarded.
+ */
+export function publicApiHeaders(
+  config: Pick<ResolverConfig, 'bffCredential'>,
+  clientAddress: string,
+): Record<string, string> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (config.bffCredential !== undefined && clientAddress !== 'unknown') {
+    headers['x-platform-bff-credential'] = config.bffCredential;
+    headers['x-platform-client-address'] = clientAddress;
+  }
+  return headers;
+}
+
 export function createTenantResolver(config: ResolverConfig) {
   const doFetch = config.fetch ?? fetch;
   return async function resolveTenant(input: ResolveInput): Promise<TenantResolution> {
@@ -55,11 +72,7 @@ export function createTenantResolver(config: ResolverConfig) {
     if (config.apiOrigin === undefined) {
       throw new PublicApiUnavailableError('WEB_API_ORIGIN is not configured');
     }
-    const headers: Record<string, string> = { accept: 'application/json' };
-    if (config.bffCredential !== undefined && input.clientAddress !== 'unknown') {
-      headers['x-platform-bff-credential'] = config.bffCredential;
-      headers['x-platform-client-address'] = input.clientAddress;
-    }
+    const headers = publicApiHeaders(config, input.clientAddress);
     let res: Response;
     try {
       res = await doFetch(`${config.apiOrigin}/public/tenants/${input.slug}`, {
