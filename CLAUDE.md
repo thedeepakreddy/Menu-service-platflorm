@@ -124,8 +124,13 @@ them, the documents in `docs/` win and this file should be corrected.
   descriptions, price, availability, the three flags, modifier groups and options. Never alt
   text, images, or any allergen or dietary information (G-401). Each record is shown from ONE
   text record (the visitor's language if the menu has it, else the source language, stated on
-  the page); never mix fields across locales and never translate or generate text. Items stay
-  non-interactive. The error boundary's `retry`, not `reset`, re-asks the server (F-R1-01).
+  the page); never mix fields across locales and never translate or generate text. A dish's only
+  control is its "Details" disclosure; options are never selectable. The error boundary's
+  `retry`, not `reset`, re-asks the server (F-R1-01).
+- **Customer design system (D-052).** Strict monochrome "Noir" tokens (`design/tokens.ts` =
+  `globals.css`, contrast-tested); no hue, no raw colours. Inter is self-hosted from
+  `apps/web/src/fonts/` via `next/font/local`; never add a third-party font host (tested).
+  No images until an approved media capability exists (G-426): no placeholders.
 
 ## Commands (run from the repository root)
 

@@ -1250,3 +1250,29 @@ Run 3 Planning & D-051 Review". **Run 3 implementation has not started and is no
 - **Gaps:** G-419 and G-423 annotated (G-423's compression wording corrected); new G-425 (the
   Phase 5 scope needs an owner decision). No gap was closed.
 - **No code, test, API, schema, dependency or PDF change.**
+
+## Customer UI redesign (frontend workstream, 2026-11-30)
+
+Authorization and choices: [D-052](DECISIONS.md#d-052) (Inter approved by the owner; design
+choices DR-1, DR-3 – DR-8 proposed). Record, audit, design system, media proposal, test changes
+and evidence: [`architecture/customer-ui-redesign.md`](architecture/customer-ui-redesign.md).
+**Phase 5 Run 3 has not started** (still planned, not authorized).
+
+- **Baseline:** `cd48142` (= origin), CI #63 success; PDFs verified; G-401 open.
+- **Changed:**
+  - web presentation only: tokens, Inter (self-hosted), header, Home, Menu, Offers, Info and
+    states;
+  - the tests that encoded the old presentation (listed in the record §7; none weakened).
+  - No API, contract, schema, migration, RLS, privilege, rate-limit, cache, compression or
+    timeout change, and no new package.
+- **Gates:**
+  - format, lint, typecheck, build: pass;
+  - unit 789;
+  - `test:db` 621;
+  - e2e 343;
+  - architecture 0 violations.
+- **Mutation:** unit 11/11; page level 4/4.
+- **Gaps:** G-423 updated (large-menu cost measured; a moderate regression at 4× CPU, layout
+  improved); new G-426 (media capability, proposal). G-401, G-419, PP-01 – PP-11 and the other
+  gaps are unchanged.
+- **Not production-ready.**

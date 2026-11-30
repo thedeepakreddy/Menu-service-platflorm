@@ -1988,3 +1988,49 @@ recorded (§2). It authorizes these narrow amendments:
 | R2-7 | **Markup weight:** repeated menu elements use named component classes built from the same tokens (`globals.css`), to reduce the size of large menu pages (G-423)                                                                                                                                                                                                                                                                                                      |
 
 The specification PDFs are not modified.
+
+## D-052
+
+**Title:** Customer UI redesign (dedicated frontend workstream): authorization and design record.
+**Status:**
+
+- **Approved (owner), 2026-11-30:** the authorization; the use of Inter as the platform
+  typeface (owner instruction "Use inter rich fonts", given during the work).
+- **Proposed**, for the owner's review: the design choices below.
+
+**Authority:**
+
+- the owner's "Master Execution Authorization — Customer UI Redesign" message (2026-11-30) and
+  the two documents it attached;
+- the owner's visual reference given during the work.
+
+They supplement Documents 01 – 05 and never override them. Phase 5 Run 3 is **not** started by
+this work.
+
+**Authorized:** a frontend-only redesign of the public customer experience (Home, Menu, Offers,
+Info and public states). Monochrome UI; food photography only through an approved capability.
+
+**Not authorized:**
+
+- API, contract, schema, migration, RLS, privilege, security-policy, rate-limit, cache,
+  compression, timeout or infrastructure changes;
+- dependencies (other than as recorded below);
+- media integration;
+- allergen or dietary display (G-401);
+- ordering or delivery concepts;
+- merge, deployment and release.
+
+**Record:** [`architecture/customer-ui-redesign.md`](architecture/customer-ui-redesign.md).
+
+| ID   | Item                                                                                                                                                                                                                                                                                                         | Status               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| DR-1 | **"Noir" preset** replaces "Porcelain" (D-040 O-3 keeps one platform preset): strict monochrome tokens, contrast-tested; no hue in the interface                                                                                                                                                             | proposed             |
+| DR-2 | **Inter 4.1**, self-hosted from the app's own origin through `next/font/local` (part of Next.js; no new package), subset to the platform's glyphs (110 KB), SIL OFL 1.1 shipped with it. It supersedes the Phase 3 "system fonts only, no web-font download" choice. Still no third-party font host (tested) | **approved** (owner) |
+| DR-3 | **Header:** black bar with the venue name, the four tabs as words and a language menu (native disclosure, session-only form; Escape and outside click close it). The phone bottom tab bar is removed                                                                                                         | proposed             |
+| DR-4 | **Home shows published-menu facts** (amends the proposed D-051 R2-5 "Home renders no menu content"): section index, counts, languages and the dishes the venue flagged as featured. All from the same strict fetch and allowlist as the Menu tab; nothing when the state is not "available"                  | proposed             |
+| DR-5 | **Dish "Details" disclosure** (refines the proposed D-051 R2-1): a dish with a description or options opens a native `<details>` showing them. Options stay information only (no checkbox, selection or cart), and dishes without details have no control. Closed details are not laid out (G-423)           | proposed             |
+| DR-6 | **Section chips** (amends the proposed D-051 R2-4): a sticky chip strip at every width. Categories are chips and a menu's name leads its group; subcategories are headings, and reading one marks its category. The first category is marked before scrolling                                                | proposed             |
+| DR-7 | **State pages:** one typographic pattern, with real links to the venue's other tabs beside it from 1024 px. No illustrations                                                                                                                                                                                 | proposed             |
+| DR-8 | **No imagery** until an approved media capability exists; no placeholders or fake food photographs (G-426)                                                                                                                                                                                                   | proposed             |
+
+The specification PDFs are not modified.
