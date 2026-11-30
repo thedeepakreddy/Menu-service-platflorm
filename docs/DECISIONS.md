@@ -1803,3 +1803,44 @@ not created.
 **Implementation:** migration `0010_menu_publication.sql` (8a.2.1); see
 [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md) §9.
 **The specification PDFs are not modified.**
+
+## D-047
+
+**Title:** Phase 8a.2.3 publishing transaction order (Option A amendment).
+**Status:** approved (owner), 2026-11-30, after the 8a.2.3 stop report.
+**Authority:** the 8a.2.3 authorization; G-409 and migration 0009; D-046 (OD-1, OD-3).
+
+**Why an amendment was needed.** The 8a.2.3 directive listed the `menu.published` activity
+insert as step 16, after the re-check. The established write convention (`MenuTx`, 0009, G-409)
+makes the activity the first write, because its tenant foreign key key-share-locks the tenant
+row. Every Phase 2 path that ends an owner's authority locks that row FOR UPDATE first. With the
+activity written last, a suspension or revocation committing between the re-check and the commit
+would go unnoticed. The runtime cannot lock the tenant row any other way: `FOR KEY SHARE` needs
+UPDATE privilege, and the runtime holds only SELECT on `app.tenants`.
+
+**Decision (Option A).** The order of the publishing transaction is:
+
+1. READ COMMITTED.
+2. The `menu.published` activity, the first write (entity `publication`, the pre-generated
+   publication id).
+3. The tenant's publication lock.
+4. The tenant, membership and authorization re-check.
+5. The coherent single-statement read.
+6. Fingerprint derivation.
+7. Stale refusal (409).
+8. Blocked refusal (422).
+9. Idempotent no-op (P-12).
+10. Sequence allocation.
+11. Provenance derivation.
+12. Publication insert.
+13. Provenance insert.
+14. Completeness check.
+15. Commit.
+
+Every refusal, failure and the no-op roll the whole transaction back, so no activity,
+publication or provenance row remains. No privilege was added.
+
+**Implementation:** `publication-transaction.ts`, `MenuTx.beginWithLock` and `lockPublications`,
+and `MenuService.publish`. See
+[`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md) §11.
+**The specification PDFs are not modified.**

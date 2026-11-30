@@ -215,6 +215,7 @@ export type PublicationSummary = z.infer<typeof publicationSummarySchema>;
 export const publishResultSchema = publicationSummarySchema
   .extend({ created: z.boolean() })
   .strict();
+export type PublishResult = z.infer<typeof publishResultSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Snapshot payload, schema version 1 (P-1, P-5, P-6, P-9, P-13)

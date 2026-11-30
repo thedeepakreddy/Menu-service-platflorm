@@ -87,6 +87,8 @@ them, the documents in `docs/` win and this file should be corrected.
   does (D-046). The database checks the snapshot's size, item count and SHA-256 fingerprint.
   The publication state is read by ONE statement (`publication-reader.ts`, 8a.2.2): never
   assemble it from the multi-statement Phase 4 reads, which are not one snapshot.
+  Publishing (`MenuService.publish`, 8a.2.3, D-047) writes the `menu.published` activity FIRST
+  (tenant lock), then takes the publication lock, re-checks, and only then reads. Keep that order.
 - **Owner menu API (Phase 4 M4.4).** The canonical route contract is
   `docs/architecture/menu-owner-api.md`. The controller stays thin: no database access, no domain
   rule. The account comes from the session, the tenant from `:slug`. Routes outside that

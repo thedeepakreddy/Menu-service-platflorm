@@ -367,3 +367,65 @@ builds the snapshot. It is server-side only.
 **Module structure.** The view types moved, unchanged, from `menu.service.ts` to `menu-views.ts`
 (re-exported by the service), so the policy and the reader do not import the service. The
 architecture rule rejects even type-only import cycles.
+
+## 11. Atomic publishing transaction (8a.2.3)
+
+Decisions: [D-047](../DECISIONS.md#d-047) (order, Option A), D-046 (OD-1, OD-3). There is no route
+(OD-4) and no public delivery. `MenuService.publish(actor, { fingerprint })` runs one
+`withTenant()` transaction.
+
+| Step | What                                                                                                                        | Where                         |
+| ---- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 1    | READ COMMITTED is required                                                                                                  | `MenuTx.beginWithLock`        |
+| 2    | `menu.published` activity first (entity `publication`, the pre-generated publication id). Tenant row key-share lock (G-409) | `beginWithLock`               |
+| 3    | Publication lock: `pg_advisory_xact_lock(hashtextextended('app.menu_publications:' ‖ tenant, 0))`, held to the end          | `MenuTx.lockPublications`     |
+| 4    | Tenant and membership re-check with a fresh snapshot; refused as not found                                                  | `MenuTx.authorize`            |
+| 5    | Coherent single-statement read (8a.2.2)                                                                                     | `readPublicationState`        |
+| 6    | The unchanged 8a.1 policy: fingerprint and findings                                                                         | `evaluatePublication`         |
+| 7    | Requested ≠ current fingerprint → `fingerprint_stale` (409)                                                                 | `publishLocked`               |
+| 8    | Any blocker → `publication_blocked` (422)                                                                                   | `publishLocked`               |
+| 9    | Current = active publication → no-op: return the active publication (`created: false`); the transaction rolls back          | `PublicationUnchanged`        |
+| 10   | Sequence = max + 1 under the lock (gapless: an aborted transaction commits nothing)                                         | `publishLocked`               |
+| 11   | Provenance derivation; any problem → integrity error, rollback                                                              | `derivePublicationProvenance` |
+| 12   | Insert the publication. The stored bytes are the canonical serialization; the database re-checks size, items and SHA-256    | `publishLocked`               |
+| 13   | Insert all provenance rows in one statement (the link trigger checks each one)                                              | `publishLocked`               |
+| 14   | Completeness: inserted count = derived count = the snapshot's fact count                                                    | `publishLocked`               |
+| 15   | Commit (deferred actor keys checked)                                                                                        | `withTenant`                  |
+
+**Locks and deadlocks.**
+
+- Order: tenant row (key share), then the publication lock.
+- Menu writers take the tenant key share and menu row locks, never the publication lock.
+  Publishing takes no menu row lock. Phase 2 status changes take the tenant row FOR UPDATE.
+- These orders cannot form a cycle.
+- Tested:
+  - two publishers of one tenant serialize;
+  - another tenant is not blocked;
+  - a draft change committed while a publish waits for the lock makes it stale (the read comes
+    after the lock);
+  - a suspension holding the tenant row first wins (publish refused);
+  - a publish holding it first wins (the suspension waits for its commit);
+  - menu writes are not blocked by publishing.
+
+**Refusals and failures.**
+
+- Refusals are `PublicationRefusedError` with the contract kinds `fingerprint_stale` and
+  `publication_blocked`.
+- Integrity failures (provenance, write counts) are `PublicationIntegrityError`, an internal
+  error.
+- Tested with injected failures at each write: the activity, the publication, the provenance,
+  commit, and the coherent read. In every case no activity, publication or provenance row
+  remains, and the next publish still gets sequence 1.
+
+**Completeness (G-414).**
+
+- On the supported path, a publication commits only with exactly one provenance row per
+  published fact.
+- That covers: derivation fail-closed; inserted row count; link trigger; one transaction. It is
+  tested with an inconsistent fact and history pair (refused) and a silently dropped row
+  (refused).
+- The database itself cannot require the rows: the runtime may not read provenance (OD-2) and
+  SECURITY DEFINER is not used. So a client holding the runtime credential could still insert a
+  publication row by hand without provenance. That residual stays in G-414.
+
+**Contract addition.** The `PublishResult` type, inferred from `publishResultSchema`.

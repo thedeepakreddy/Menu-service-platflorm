@@ -983,8 +983,25 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 | 8a.1-R    | G-413 review amendments and verification                    | `eb486cd`, CI #53                     | implemented; accepted         |
 | 8a.2.0    | Persistence design and schema preflight (read-only)         | —                                     | decided by the owner (D-046)  |
 | 8a.2.1    | Publication persistence schema (migration 0010)             | `54002b1`, CI #54                     | implemented; accepted         |
-| 8a.2.2    | Coherent reader and validation service (read only)          | this change (CI reported at the gate) | implemented; awaiting review  |
-| 8a.2.3+   | Publishing transaction, verification                        | —                                     | **not authorized**            |
+| 8a.2.2    | Coherent reader and validation service (read only)          | `fb06351`, CI #55                     | implemented; accepted         |
+| 8a.2.3    | Atomic publishing transaction (D-047 order)                 | this change (CI reported at the gate) | implemented; awaiting review  |
+| 8a.2.4+   | Verification and later milestones                           | —                                     | **not authorized**            |
+
+**8a.2.3 local verification** (this session, on the 8a.2.3 tree; details:
+[policy §11](architecture/phase-8a-publication-policy.md), decisions: D-047):
+
+| Gate                | Result                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                                                         |
+| `pnpm lint`         | pass (zero warnings)                                                                                                         |
+| `pnpm typecheck`    | pass                                                                                                                         |
+| `pnpm test`         | 704 passed (unchanged)                                                                                                       |
+| `pnpm test:db`      | 559 passed (was 532; +27 publishing transaction)                                                                             |
+| `pnpm arch`         | 0 violations                                                                                                                 |
+| `pnpm build`        | pass                                                                                                                         |
+| `pnpm test:e2e`     | 216 passed                                                                                                                   |
+| Mutation checks     | 16 of 17 caught; 1 equivalent under the single-active-owner membership model (the publication actor taken from "any member") |
+| Specification PDFs  | unchanged                                                                                                                    |
 
 **8a.2.2 local verification** (this session, on the 8a.2.2 tree; details:
 [policy §10](architecture/phase-8a-publication-policy.md)):

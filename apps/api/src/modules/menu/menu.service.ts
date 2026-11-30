@@ -11,6 +11,7 @@ import {
   createModifierGroupRequestSchema,
   createModifierOptionRequestSchema,
   lifecycleRequestSchema,
+  publishRequestSchema,
   recordIdSchema,
   reorderRequestSchema,
   saveItemTextRequestSchema,
@@ -30,6 +31,7 @@ import type {
   MenuLocale,
   NameText,
   PricePresentation,
+  PublishResult,
 } from '@platform/contracts';
 import { sql } from 'kysely';
 import type { z } from 'zod';
@@ -46,6 +48,7 @@ import { evaluatePublication } from './publication-policy.js';
 import type { PublicationEvaluation } from './publication-policy.js';
 import { readPublicationState } from './publication-reader.js';
 import type { PublicationState } from './publication-reader.js';
+import { PublicationUnchanged, publishLocked } from './publication-transaction.js';
 
 /**
  * Who acts: the account from a verified owner session (never from a request body) and the
@@ -1122,6 +1125,33 @@ export class MenuService {
       const state = await readPublicationState(tx.trx);
       return { state, evaluation: evaluatePublication(state.input) };
     });
+  }
+
+  /**
+   * Publishes the tenant's current state (8a.2.3): one atomic transaction, see
+   * `publication-transaction.ts` for the order. `input` is the publish request contract (the
+   * fingerprint the owner validated); nothing else is taken from the caller. Refusals:
+   * `fingerprint_stale`, `publication_blocked` (PublicationRefusedError); an unknown or
+   * unauthorized actor is not found. Publishing the active state creates nothing (P-12).
+   */
+  async publish(actor: MenuActor, input: unknown): Promise<PublishResult> {
+    const { fingerprint } = parse(publishRequestSchema, input);
+    const tenant = await this.tenantOf(actor);
+    const publicationId = randomUUID();
+    try {
+      const created = await withTenant(this.db, tenant.id, async (trx) => {
+        const tx = new MenuTx(trx, actor.accountId);
+        await tx.beginWithLock(
+          [{ action: 'menu.published', entityType: 'publication', entityId: publicationId }],
+          () => tx.lockPublications(),
+        );
+        return publishLocked(tx, publicationId, fingerprint);
+      });
+      return { ...created, created: true };
+    } catch (error) {
+      if (error instanceof PublicationUnchanged) return { ...error.active, created: false };
+      throw toMenuError(error);
+    }
   }
 
   async getSettings(actor: MenuActor): Promise<MenuSettingsView | undefined> {

@@ -28,14 +28,21 @@ import { MenuDomainError } from './menu-errors.js';
  *    in one scope are serialised and cannot break positions, caps or the parent/child rules.
  */
 export type ActivityEntry = {
-  /** `menu.published` is in the contract (P-17) but not in the database CHECK until 8a.2. */
-  action: Exclude<(typeof MENU_ACTIVITY_ACTIONS)[number], 'menu.published'>;
+  /** `menu.published` (P-17) is accepted by the database since 0010 and written only by publish. */
+  action: (typeof MENU_ACTIVITY_ACTIONS)[number];
   entityType: EntityType;
   entityId: string;
 };
 
 export type EntityType =
-  'menu_settings' | 'menu' | 'category' | 'item' | 'modifier_group' | 'modifier_option';
+  | 'menu_settings'
+  | 'menu'
+  | 'category'
+  | 'item'
+  | 'modifier_group'
+  | 'modifier_option'
+  // OD-1 (D-046): the entity of `menu.published`; its id is the publication's id.
+  | 'publication';
 
 /** A set of siblings sharing one ordering (D-406). */
 export type Scope =
@@ -67,6 +74,8 @@ export type LifecycleRow = {
  * key can only make one wait for the other; it never grants access to anything.
  */
 export const MENU_LIST_LOCK_PREFIX = 'app.menus:list:';
+/** The advisory-lock prefix of a tenant's publishing (8a.2.3). */
+export const PUBLICATION_LOCK_PREFIX = 'app.menu_publications:';
 
 const tbl = (name: LifecycleTable) => sql.table(name);
 
@@ -106,6 +115,19 @@ export class MenuTx {
 
   /** Steps 1 – 3 for a write. */
   async begin(activities: readonly ActivityEntry[]): Promise<void> {
+    await this.beginWithLock(activities, () => Promise.resolve());
+  }
+
+  /**
+   * Steps 1 – 3 with one more lock between the tenant lock and the re-check (publishing,
+   * 8a.2.3): READ COMMITTED, activity first (tenant row key-share lock, G-409), then `lock`,
+   * then the authorization re-check with a fresh snapshot. The re-check therefore sees every
+   * status change that committed before either lock was granted.
+   */
+  async beginWithLock(
+    activities: readonly ActivityEntry[],
+    lock: () => Promise<void>,
+  ): Promise<void> {
     await this.requireReadCommitted();
     await this.rows(sql`
       INSERT INTO app.menu_activity (tenant_id, actor_account_id, action, entity_type, entity_id)
@@ -115,7 +137,20 @@ export class MenuTx {
                   ${activities.map((a) => a.entityType)}::text[],
                   ${activities.map((a) => a.entityId)}::uuid[]) AS a(action, entity_type, entity_id)
     `);
+    await lock();
     await this.authorize();
+  }
+
+  /**
+   * Serialises the tenant's publishing (P-11): a transaction advisory lock on a hash of a fixed
+   * prefix and the tenant id, held until the transaction ends. Only publish takes it; a hash
+   * collision with another tenant's key can only make one wait for the other.
+   */
+  async lockPublications(): Promise<void> {
+    await this.rows(sql`
+      SELECT pg_advisory_xact_lock(
+        hashtextextended(${PUBLICATION_LOCK_PREFIX} || (SELECT app.current_tenant_id())::text, 0))
+    `);
   }
 
   /** Step 3 alone, for reads (which take no lock and write nothing). */
