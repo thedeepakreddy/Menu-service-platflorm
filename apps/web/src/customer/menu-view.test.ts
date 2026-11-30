@@ -317,6 +317,32 @@ describe('toMenuView: languages (D-051)', () => {
       expect(() => toMenuView(bad, 'en')).toThrow(MenuIntegrityError);
     }
   });
+
+  it('fails closed on an amount the currency cannot have, instead of rounding it (F-R3-2)', () => {
+    // A forint menu: every amount a whole forint (D-407 minorStep 100), so it is shown.
+    const huf = structuredClone(RICH);
+    huf.currency = 'HUF';
+    const items = huf.menus.flatMap((m) =>
+      m.categories.flatMap((c) => [...c.items, ...c.subcategories.flatMap((s) => s.items)]),
+    );
+    for (const i of items) {
+      if (i.price.amountMinor !== null) i.price.amountMinor *= 100;
+      for (const g of i.modifierGroups) for (const o of g.options) o.priceDeltaMinor *= 100;
+    }
+    expect(() => toMenuView(huf, 'en')).not.toThrow();
+    // One fillér too many on a price, or on an option's difference: the menu is not shown.
+    const price = structuredClone(huf);
+    const priced = price.menus[0]?.categories[0]?.items.find((i) => i.price.amountMinor !== null);
+    if (priced?.price.amountMinor != null) priced.price.amountMinor += 50;
+    expect(() => toMenuView(price, 'en')).toThrow(MenuIntegrityError);
+    const delta = structuredClone(huf);
+    const option = delta.menus
+      .flatMap((m) => m.categories.flatMap((c) => c.items))
+      .flatMap((i) => i.modifierGroups.flatMap((g) => g.options))[0];
+    expect(option).toBeDefined();
+    if (option !== undefined) option.priceDeltaMinor -= 1;
+    expect(() => toMenuView(delta, 'en')).toThrow(MenuIntegrityError);
+  });
 });
 
 describe('navEntries', () => {

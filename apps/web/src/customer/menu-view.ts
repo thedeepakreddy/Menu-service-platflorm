@@ -1,4 +1,4 @@
-import { MENU_LOCALES } from '@platform/contracts';
+import { MENU_LOCALES, isValidAmountForCurrency } from '@platform/contracts';
 import type { CurrencyCode, MenuLocale, PublicMenu } from '@platform/contracts';
 
 /**
@@ -135,10 +135,21 @@ export function toMenuView(menu: PublicMenu, requested: MenuLocale): MenuView {
     return { ...text, origin: { lang: text.locale, translated: own !== undefined } };
   }
 
+  /**
+   * An amount the publishing path can never produce (D-407: HUF in whole forints, enforced by the
+   * database) is an integrity failure, never a rounded display (Phase 5 Run 3, F-R3-2).
+   */
+  const exact = (amountMinor: number): number => {
+    if (!isValidAmountForCurrency(amountMinor, menu.currency)) {
+      throw new MenuIntegrityError('an amount does not respect the currency precision');
+    }
+    return amountMinor;
+  };
+
   const priceView = (price: PublicItem['price']): PriceView => {
     if (price.presentation === 'price_on_request') return { kind: 'on_request' };
     if (price.amountMinor === null) throw new MenuIntegrityError('a priced item has no amount');
-    return { kind: price.presentation, amountMinor: price.amountMinor };
+    return { kind: price.presentation, amountMinor: exact(price.amountMinor) };
   };
 
   const group = (g: PublicGroup): GroupView => {
@@ -154,7 +165,7 @@ export function toMenuView(menu: PublicMenu, requested: MenuLocale): MenuView {
         return {
           ...ot.origin,
           name: ot.name,
-          priceDeltaMinor: o.priceDeltaMinor,
+          priceDeltaMinor: exact(o.priceDeltaMinor),
           available: o.availability === 'available',
         };
       }),
