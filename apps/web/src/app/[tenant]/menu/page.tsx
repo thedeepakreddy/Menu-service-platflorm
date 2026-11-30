@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { EmptyState, EmptyStateLink } from '../../../customer/empty-state';
-import { MenuArt } from '../../../customer/illustrations';
+import { EmptyState, EmptyStateLink, StatePage } from '../../../customer/empty-state';
 import { toMenuView } from '../../../customer/menu-view';
 import { PublishedMenu } from '../../../customer/published-menu';
+import { elsewhere } from '../../../customer/elsewhere';
 import { tabHref } from '../../../customer/tabs';
 import { localeSwitchAvailable } from '../../../i18n/locale-footer';
 import { getRequestLocale } from '../../../i18n/server';
@@ -40,27 +40,27 @@ export default async function TenantMenuPage({ params }: Props) {
   );
   if (published.kind === 'not-published') {
     return (
-      <main id="main" className="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 md:pt-14">
+      <StatePage aside={elsewhere(slug, 'menu', messages)}>
         <EmptyState
-          art={<MenuArt />}
+          eyebrow={messages.nav.menu}
           title={messages.empty.menuTitle}
           body={messages.empty.menuBody}
           action={backHome}
         />
-      </main>
+      </StatePage>
     );
   }
   const view = toMenuView(published.menu, locale);
   if (view.itemCount === 0) {
     return (
-      <main id="main" className="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 md:pt-14">
+      <StatePage aside={elsewhere(slug, 'menu', messages)}>
         <EmptyState
-          art={<MenuArt />}
+          eyebrow={messages.nav.menu}
           title={messages.menu.emptyTitle}
           body={messages.menu.emptyBody}
           action={backHome}
         />
-      </main>
+      </StatePage>
     );
   }
   return (

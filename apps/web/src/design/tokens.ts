@@ -1,5 +1,6 @@
 /**
- * Platform design tokens and the one default preset (Phase 3; D-040 O-3, O-9; Doc 01 §15).
+ * Platform design tokens and the one default preset (Phase 3; D-040 O-3, O-9; Doc 01 §15;
+ * customer UI redesign, D-052).
  *
  * Components use only these semantic roles (`bg-surface`, `text-ink-muted`, `border-line`, …),
  * never raw colours, so a later approved theme mechanism can swap the values in one place. There
@@ -8,41 +9,40 @@
  * `apps/web/src/app/globals.css` declares the same values in its `@theme` block; a test keeps the
  * two identical and checks every text/background pairing against WCAG 2.2 contrast minimums.
  *
- * The preset ("Porcelain"): cool porcelain surfaces, green-black ink and a bottle-green accent, the
- * colours of a well-kept dining room (table linen, glassware, a painted shopfront). Quiet enough to
- * sit behind any venue's own content; legible in dim or bright light.
+ * The preset ("Noir", D-052): strict monochrome. Black, white and a few deliberate greys; the
+ * interface itself carries no colour at all, so that food photography, once an approved media
+ * capability exists, is the only colour on the page. Status and emphasis are carried by weight,
+ * size, case and rules, never by hue.
  */
 export const COLOR_TOKENS = {
   /** Page background. */
-  surface: '#f6f6f3',
-  /** Cards and raised panels. */
-  'surface-raised': '#ffffff',
-  /** Recessed areas: navigation bar, empty-state art backdrop. */
-  'surface-sunken': '#eaece7',
-  /** Primary text. */
-  ink: '#17211c',
-  /** Secondary text. */
-  'ink-muted': '#48544d',
-  /** Tertiary text (hints, captions); still meets 4.5:1 on every surface. */
-  'ink-subtle': '#5a6660',
-  /** Decorative dividers only (never the sole boundary of a control). */
-  line: '#dce0da',
-  /** Boundaries of interactive controls (3:1 against surfaces, WCAG 1.4.11). */
-  'line-strong': '#78837c',
-  /** Brand accent: links, active navigation, primary buttons. */
-  accent: '#1f5c45',
-  /** Accent hover / pressed. */
-  'accent-strong': '#174836',
-  /** Text and icons on the accent colour. */
-  'on-accent': '#ffffff',
-  /** Tinted accent background (selected tab, illustration fill). */
-  'accent-soft': '#dcebe2',
-  /** Accent-coloured text on the tinted background. */
-  'accent-ink': '#174836',
-  /** Keyboard focus ring (3:1 against every surface). */
-  focus: '#1d4ed8',
-  /** Error text. */
-  danger: '#b42318',
+  surface: '#ffffff',
+  /** Quiet bands (page header strip, section washes). */
+  'surface-muted': '#f3f3f3',
+  /** Recessed areas (modifier groups, selected chips). */
+  'surface-sunken': '#e8e8e8',
+  /** Primary text, headings and rules that carry meaning. */
+  ink: '#000000',
+  /** Secondary text (descriptions, prices). */
+  'ink-muted': '#545454',
+  /** Tertiary text (notes, rules of a modifier group); still ≥ 4.5:1 on every light surface. */
+  'ink-subtle': '#5e5e5e',
+  /** Hairline dividers (decorative only, never the sole boundary of a control). */
+  line: '#e2e2e2',
+  /** Boundaries of interactive controls (≥ 3:1 against every light surface, WCAG 1.4.11). */
+  'line-strong': '#757575',
+  /** Filled surfaces: primary buttons, the Home hero band. */
+  inverse: '#000000',
+  /** Hover / pressed state of a filled control. */
+  'inverse-raised': '#262626',
+  /** Text and icons on `inverse`. */
+  'on-inverse': '#ffffff',
+  /** Secondary text on `inverse`. */
+  'on-inverse-muted': '#b8b8b8',
+  /** Keyboard focus ring on light surfaces (≥ 3:1). */
+  focus: '#000000',
+  /** Keyboard focus ring inside `inverse` areas. */
+  'focus-inverse': '#ffffff',
 } as const;
 
 export type ColorToken = keyof typeof COLOR_TOKENS;
@@ -56,28 +56,36 @@ export const CONTRAST_REQUIREMENTS: readonly {
   bg: ColorToken;
   min: number;
 }[] = [
-  ...(['surface', 'surface-raised', 'surface-sunken'] as const).flatMap((bg) => [
+  ...(['surface', 'surface-muted', 'surface-sunken'] as const).flatMap((bg) => [
     { fg: 'ink' as const, bg, min: 7 },
     { fg: 'ink-muted' as const, bg, min: 4.5 },
     { fg: 'ink-subtle' as const, bg, min: 4.5 },
-    { fg: 'accent' as const, bg, min: 4.5 },
-    { fg: 'danger' as const, bg, min: 4.5 },
     { fg: 'line-strong' as const, bg, min: 3 },
     { fg: 'focus' as const, bg, min: 3 },
+    { fg: 'inverse' as const, bg, min: 3 },
   ]),
-  { fg: 'on-accent', bg: 'accent', min: 4.5 },
-  { fg: 'on-accent', bg: 'accent-strong', min: 4.5 },
-  { fg: 'accent-ink', bg: 'accent-soft', min: 4.5 },
-  { fg: 'ink', bg: 'accent-soft', min: 4.5 },
-  { fg: 'focus', bg: 'accent-soft', min: 3 },
+  { fg: 'on-inverse', bg: 'inverse', min: 7 },
+  { fg: 'on-inverse', bg: 'inverse-raised', min: 4.5 },
+  { fg: 'on-inverse-muted', bg: 'inverse', min: 4.5 },
+  { fg: 'focus-inverse', bg: 'inverse', min: 3 },
   // The focus ring is offset outside the element (`outline-offset` in globals.css), so it is drawn
-  // on the surrounding surface, never on an accent-filled control: `focus` vs `accent` is not a
-  // pairing that occurs. A test keeps the offset in place.
+  // on the surrounding surface: `focus` on light surfaces, `focus-inverse` inside `.on-inverse`
+  // areas. A test keeps the offset in place.
 ];
 
-/** System font stack: no web-font download, no third-party font host, every glyph Hungarian needs. */
+/**
+ * Font stack (redesign, D-052): Inter, self-hosted from this origin by `next/font/local`
+ * (`--font-inter`, `src/fonts/`), then the system faces as a fallback. No third-party font host.
+ */
 export const FONT_SANS =
-  'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif';
+  'var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif';
+
+/** Display type: the same family, used heavier and tighter. */
+export const FONT_DISPLAY = FONT_SANS;
+
+/** The one font file the platform ships, and its licence (OFL 1.1), both in `src/fonts/`. */
+export const FONT_FILE = 'InterVariable-latin.woff2';
+export const FONT_LICENSE = 'Inter-LICENSE.txt';
 
 /** WCAG 2.x relative-luminance contrast ratio of two `#rrggbb` colours. */
 export function contrastRatio(a: string, b: string): number {

@@ -1,5 +1,4 @@
-import { EmptyState } from '../customer/empty-state';
-import { NotFoundArt } from '../customer/illustrations';
+import { EmptyState, StatePage } from '../customer/empty-state';
 import { LocaleFooter } from '../i18n/locale-footer';
 import { getRequestLocale } from '../i18n/server';
 
@@ -12,13 +11,9 @@ export default async function NotFound() {
   const { messages } = await getRequestLocale();
   return (
     <>
-      <main id="main" className="mx-auto max-w-5xl px-4 pt-10 pb-12 sm:px-6 md:pt-20">
-        <EmptyState
-          art={<NotFoundArt />}
-          title={messages.notFound.title}
-          body={messages.notFound.body}
-        />
-      </main>
+      <StatePage>
+        <EmptyState title={messages.notFound.title} body={messages.notFound.body} />
+      </StatePage>
       <LocaleFooter />
     </>
   );

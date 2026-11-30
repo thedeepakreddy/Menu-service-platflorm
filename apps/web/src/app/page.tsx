@@ -6,13 +6,15 @@ export default async function PlatformHome() {
   const { messages } = await getRequestLocale();
   return (
     <>
-      <main id="main" className="mx-auto max-w-5xl px-4 pt-16 pb-12 sm:px-6 md:pt-24">
-        <h1 className="max-w-[22ch] text-3xl leading-tight font-semibold tracking-tight text-balance md:text-4xl">
-          {messages.platform.name}
-        </h1>
-        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-ink-muted">
-          {messages.platform.intro}
-        </p>
+      <main id="main" className="on-inverse bg-inverse text-on-inverse">
+        <div className="ui-container pt-20 pb-24 md:pt-32 md:pb-36">
+          <h1 className="ui-display max-w-[18ch] text-[2.75rem] leading-[1.02] md:text-[4.5rem]">
+            {messages.platform.name}
+          </h1>
+          <p className="mt-6 max-w-[52ch] text-[1.125rem] leading-relaxed text-on-inverse-muted">
+            {messages.platform.intro}
+          </p>
+        </div>
       </main>
       <LocaleFooter />
     </>

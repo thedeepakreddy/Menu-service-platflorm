@@ -13,18 +13,20 @@ import type {
 } from './menu-view';
 
 /**
- * The published menu (Phase 5 Run 2; Doc 03 §7, §8, §15, §16; D-050, D-051).
+ * The published menu (Phase 5 Runs 1 – 2, D-050, D-051; Doc 03 §7, §8, §15, §16; redesign D-052).
  *
- * Server-rendered and read-only: items are never controls (no selection, cart or order). The only
- * interactive parts are the section links and the menu language choice.
+ * Server-rendered. A large title with the menu's language choice, a sticky strip of section chips,
+ * then the menus (h2), categories (h3) and subcategories (h4), each labelled by its heading.
  *
- * - Structure: the page heading (h1), one section per menu (h2), category (h3) and subcategory
- *   (h4), each labelled by its heading; items are list entries.
- * - Tenant text is rendered as text only (React escapes it). Every record carries the `lang` of
- *   the text it is shown in; interface strings keep the visitor's locale.
- * - A record shown in its original language because no translation exists is stated, never hidden:
- *   a page notice, and a mark on the item.
- * - Availability, flags and requirements are words, never colour alone.
+ * - **Dishes** are rows: name, grey tags, short description, price, and an outlined state when
+ *   unavailable. A dish with a full description or options opens a native disclosure ("Details")
+ *   showing them; nothing else about a dish is interactive, and options are information only
+ *   (no checkbox, no selection, no cart). Closed details are not laid out, which keeps very large
+ *   menus responsive (G-423).
+ * - Tenant text is rendered as text only (React escapes it), each record with the `lang` of the
+ *   text it is shown in; interface strings keep the visitor's locale. A record shown in its
+ *   original language because no translation exists is stated, never hidden.
+ * - Monochrome: availability, flags and requirements are words, never colour.
  * - Only the fields of the view (`menu-view.ts`) exist here: no image, alt text, allergen or
  *   dietary information (G-401).
  */
@@ -47,60 +49,47 @@ export function PublishedMenu({ view, title, messages, locale, languageSwitch }:
         ? messages.menu.partlyUntranslated
         : undefined;
   return (
-    // Same container as every other tab (aligned with the header).
-    <main id="main" className="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 md:pt-12">
-      <div className="max-w-3xl">
-        <h1 className="text-3xl leading-tight font-semibold tracking-tight">{title}</h1>
-        {languageSwitch && view.locales.length > 1 ? (
-          <div className="mt-4">
+    <main id="main">
+      <div className="ui-container pt-10 md:pt-14">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <h1 className="ui-page-title">{title}</h1>
+          {languageSwitch && view.locales.length > 1 ? (
             <LocaleSwitcher
               locales={view.locales}
               label={messages.menu.languageLabel}
               changeLabel={messages.menu.languageChange}
             />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
         {notice === undefined ? null : (
-          <p className="mt-4 rounded-control border border-line-strong bg-surface-raised px-4 py-3 text-[0.9375rem] text-ink-muted">
+          <p className="mt-6 max-w-[62ch] border-l-4 border-ink py-1 pl-4 text-[0.9375rem] text-ink-muted">
             {notice}
           </p>
         )}
       </div>
-      <div
-        className={
-          entries.length > 0 ? 'lg:grid lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-10' : ''
-        }
-      >
-        {entries.length > 0 ? (
-          <div className="mt-8">
-            <MenuContents label={messages.menu.sectionsLabel} entries={entries} />
-          </div>
-        ) : null}
-        <div className="max-w-3xl min-w-0">
-          {view.menus.map((menu) => (
-            <section
-              key={menu.id}
-              id={menu.id}
-              aria-labelledby={`${menu.id}-heading`}
-              className="mt-10 scroll-mt-6"
-            >
-              <h2
-                id={`${menu.id}-heading`}
-                lang={menu.lang}
-                className="text-2xl leading-tight font-semibold tracking-tight text-balance wrap-break-word"
-              >
-                {menu.name}
-              </h2>
-              {menu.categories.length === 0 ? (
-                <EmptyNote text={messages.menu.emptySection} />
-              ) : (
-                menu.categories.map((category) => (
-                  <Section key={category.id} section={category} level={3} {...ctx} />
-                ))
-              )}
-            </section>
-          ))}
-        </div>
+      {entries.length > 0 ? (
+        <MenuContents label={messages.menu.sectionsLabel} entries={entries} />
+      ) : null}
+      <div className="ui-container pb-20">
+        {view.menus.map((menu) => (
+          <section
+            key={menu.id}
+            id={menu.id}
+            aria-labelledby={`${menu.id}-heading`}
+            className="mt-12 scroll-mt-24 md:mt-16"
+          >
+            <h2 id={`${menu.id}-heading`} lang={menu.lang} className="menu-h2">
+              {menu.name}
+            </h2>
+            {menu.categories.length === 0 ? (
+              <EmptyNote text={messages.menu.emptySection} />
+            ) : (
+              menu.categories.map((category) => (
+                <Section key={category.id} section={category} level={3} {...ctx} />
+              ))
+            )}
+          </section>
+        ))}
       </div>
     </main>
   );
@@ -114,23 +103,20 @@ function Section({ section, level, ...ctx }: Ctx & { section: SectionView; level
     <section
       id={section.id}
       aria-labelledby={`${section.id}-heading`}
-      className={[level === 3 ? 'mt-8' : 'mt-6', 'scroll-mt-6'].join(' ')}
+      className={[level === 3 ? 'mt-10' : 'mt-8', 'scroll-mt-24'].join(' ')}
     >
       <Heading
         id={`${section.id}-heading`}
         lang={section.lang}
-        className={[
-          'leading-snug font-semibold text-balance wrap-break-word',
-          level === 3 ? 'text-xl' : 'text-lg text-ink-muted',
-        ].join(' ')}
+        className={level === 3 ? 'menu-h3' : 'menu-h4'}
       >
         {section.name}
       </Heading>
       {section.items.length > 0 ? (
-        <ul className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-surface-raised px-5 shadow-card">
+        <ul className="menu-list">
           {section.items.map((item, index) => (
             // Position is the identity: items have no public identifier (G-404).
-            <Item key={index} item={item} {...ctx} />
+            <Dish key={index} item={item} {...ctx} />
           ))}
         </ul>
       ) : section.subsections.length === 0 ? (
@@ -143,44 +129,70 @@ function Section({ section, level, ...ctx }: Ctx & { section: SectionView; level
   );
 }
 
-function Item({ item, view, messages, locale }: Ctx & { item: ItemView }) {
-  const badges = [
-    ...item.flags.map((f) => ({ key: f, text: messages.menu.flags[f], tone: 'flag' as const })),
-    ...(item.available
-      ? []
-      : [{ key: 'unavailable', text: messages.menu.unavailable, tone: 'status' as const }]),
-  ];
-  return (
-    <li className="menu-item">
-      <div className="menu-item-head">
-        <p lang={item.lang} className="menu-item-name">
+function Dish({ item, view, messages, locale }: Ctx & { item: ItemView }) {
+  const hasDetails = item.description !== null || item.groups.length > 0;
+  // Phrasing content only: the same markup is valid inside a <summary>.
+  const head = (
+    <>
+      <span className="dish-main">
+        <span lang={item.lang} className={item.available ? 'dish-name' : 'dish-name-off'}>
           {item.name}
-        </p>
-        <p className="menu-price">{priceText(item.price, view, messages, locale)}</p>
-      </div>
-      {item.translated ? null : <p className="menu-note">{messages.menu.inLanguage[item.lang]}</p>}
-      {badges.length > 0 ? (
-        <ul className="menu-badges">
-          {badges.map((b) => (
-            <li key={b.key} className={b.tone === 'flag' ? 'menu-flag' : 'menu-status'}>
-              {b.text}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {item.shortDescription === null ? null : (
-        <p lang={item.lang} className="menu-lead">
-          {item.shortDescription}
-        </p>
-      )}
-      {item.description === null ? null : (
-        <p lang={item.lang} className="menu-description">
-          {item.description}
-        </p>
-      )}
-      {item.groups.map((g, index) => (
-        <Group key={index} group={g} view={view} messages={messages} locale={locale} />
-      ))}
+        </span>
+        {item.flags.length > 0 ? (
+          <span className="dish-tags">
+            {item.flags.map((f) => (
+              <span key={f} className="ui-tag">
+                {messages.menu.flags[f]}
+              </span>
+            ))}
+          </span>
+        ) : null}
+        {item.shortDescription === null ? null : (
+          <span lang={item.lang} className="dish-lead block">
+            {item.shortDescription}
+          </span>
+        )}
+        {item.translated ? null : (
+          <span className="dish-note block">{messages.menu.inLanguage[item.lang]}</span>
+        )}
+      </span>
+      <span className="dish-side">
+        <span className="dish-price">{priceText(item.price, view, messages, locale)}</span>
+        {item.available ? null : <span className="ui-state">{messages.menu.unavailable}</span>}
+        {hasDetails ? <span className="dish-more">{messages.menu.details}</span> : null}
+      </span>
+    </>
+  );
+  if (!hasDetails) {
+    return (
+      <li className="dish">
+        <div className="dish-plain">{head}</div>
+      </li>
+    );
+  }
+  return (
+    <li className="dish">
+      <details className="group">
+        <summary className="dish-summary">{head}</summary>
+        <div className="dish-body">
+          {item.description === null ? null : (
+            <p lang={item.lang} className="dish-description">
+              {item.description}
+            </p>
+          )}
+          {item.groups.length > 0 ? (
+            <>
+              <p className="mods-heading">
+                {messages.menu.optionsHeading}{' '}
+                <span className="mods-rule">({messages.menu.optionsNote})</span>
+              </p>
+              {item.groups.map((g, index) => (
+                <Group key={index} group={g} view={view} messages={messages} locale={locale} />
+              ))}
+            </>
+          ) : null}
+        </div>
+      </details>
     </li>
   );
 }
@@ -188,18 +200,17 @@ function Item({ item, view, messages, locale }: Ctx & { item: ItemView }) {
 function Group({ group, view, messages, locale }: Ctx & { group: GroupView }) {
   const rule = selectionRule(group, messages);
   return (
-    <div className="menu-group">
-      <p className="menu-group-title">
-        <span lang={group.lang} className="font-medium">
+    <div className="mods">
+      <p className="mods-title">
+        <span lang={group.lang} className="font-semibold">
           {group.name}
         </span>
-        <span className="menu-muted">
-          {' · '}
+        <span className="mods-rule">
           {group.required ? messages.menu.required : messages.menu.optional}
           {rule === undefined ? null : ` · ${rule}`}
         </span>
       </p>
-      <ul className="menu-options">
+      <ul>
         {group.options.map((o, index) => (
           <Option key={index} option={o} view={view} messages={messages} locale={locale} />
         ))}
@@ -208,20 +219,20 @@ function Group({ group, view, messages, locale }: Ctx & { group: GroupView }) {
   );
 }
 
-function Option({ option, view, messages, locale }: Ctx & { option: OptionView }) {
+function Option({ option, view, locale, messages }: Ctx & { option: OptionView }) {
   const delta = deltaText(option.priceDeltaMinor, view, locale);
   return (
-    <li className="menu-option">
-      <span className="menu-option-name">
+    <li className="mod">
+      <span className="mod-name">
         <span lang={option.lang}>{option.name}</span>
         {option.available ? null : (
-          <span className="menu-muted">
+          <span className="mods-rule">
             {' · '}
             {messages.menu.optionUnavailable}
           </span>
         )}
       </span>
-      {delta === undefined ? null : <span className="menu-price">{delta}</span>}
+      {delta === undefined ? null : <span className="mod-price">{delta}</span>}
     </li>
   );
 }
@@ -261,5 +272,5 @@ export function selectionRule(
 }
 
 function EmptyNote({ text }: { text: string }) {
-  return <p className="mt-3 text-ink-muted">{text}</p>;
+  return <p className="mt-3 border-t border-line pt-4 text-ink-muted">{text}</p>;
 }

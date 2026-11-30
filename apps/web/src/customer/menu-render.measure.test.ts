@@ -96,7 +96,7 @@ describe('menu rendering at representative sizes', () => {
         runs.push(performance.now() - start);
       }
       // Every item and every option is rendered; nothing is truncated or dropped.
-      expect(html.match(/<li class="menu-item">/g)).toHaveLength(menus * categories * items);
+      expect(html.match(/<li class="dish">/g)).toHaveLength(menus * categories * items);
       expect(html.match(/Size -100|Size 0|Size 100/g)).toHaveLength(menus * categories * items * 3);
       if (measuring) {
         const sorted = [...runs].sort((a, b) => a - b);

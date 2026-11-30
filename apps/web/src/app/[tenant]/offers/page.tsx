@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { EmptyState, EmptyStateLink } from '../../../customer/empty-state';
-import { OffersArt } from '../../../customer/illustrations';
+import { EmptyState, EmptyStateLink, StatePage } from '../../../customer/empty-state';
+import { elsewhere } from '../../../customer/elsewhere';
 import { tabHref } from '../../../customer/tabs';
 import { getRequestLocale } from '../../../i18n/server';
 import { getPublicTenant } from '../../../public/server';
@@ -21,9 +21,9 @@ export default async function TenantOffersPage({ params }: Props) {
   if (resolved.kind !== 'found') notFound();
   const { messages } = await getRequestLocale();
   return (
-    <main id="main" className="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 md:pt-14">
+    <StatePage aside={elsewhere(resolved.tenant.slug, 'offers', messages)}>
       <EmptyState
-        art={<OffersArt />}
+        eyebrow={messages.nav.offers}
         title={messages.empty.offersTitle}
         body={messages.empty.offersBody}
         action={
@@ -32,6 +32,6 @@ export default async function TenantOffersPage({ params }: Props) {
           </EmptyStateLink>
         }
       />
-    </main>
+    </StatePage>
   );
 }

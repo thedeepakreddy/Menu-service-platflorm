@@ -17,7 +17,7 @@ export function PendingIndicator() {
       aria-hidden="true"
       data-pending={pending ? 'true' : 'false'}
       className={[
-        'pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent transition-opacity duration-200 ease-standard',
+        'pointer-events-none absolute inset-x-2 bottom-0 h-0.5 bg-current transition-opacity duration-200 ease-standard',
         pending ? 'animate-pulse opacity-100' : 'opacity-0',
       ].join(' ')}
     />

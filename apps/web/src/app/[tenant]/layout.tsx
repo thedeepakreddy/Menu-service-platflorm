@@ -4,12 +4,15 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { TabNav } from '../../customer/tab-nav';
-import { LocaleFooter } from '../../i18n/locale-footer';
+import { HeaderLocale } from '../../i18n/header-locale';
+import { localeSwitchAvailable } from '../../i18n/locale-footer';
+import { getRequestLocale } from '../../i18n/server';
 import { tabHref } from '../../customer/tabs';
 import { getPublicTenant } from '../../public/server';
 
 /**
- * Public tenant entry and customer shell (Phase 3; Doc 05 §13, Doc 03 §3, §16; D-027, D-040). The
+ * Public tenant entry and customer shell (Phase 3; Doc 05 §13, Doc 03 §3, §16; D-027, D-040;
+ * redesign D-052: header with the venue name and the four tabs as words; no fixed bar). The
  * tenant comes ONLY from the validated route segment, resolved server-side by the API on every
  * request: never from a header, cookie, host name or client state. Anything but an active tenant
  * with a canonical slug is the shared not-found page.
@@ -32,22 +35,33 @@ export default async function TenantLayout({ children, params }: Props) {
   const resolved = await getPublicTenant(tenant);
   if (resolved.kind !== 'found') notFound();
   const { slug, displayName } = resolved.tenant;
+  const { messages } = await getRequestLocale();
   return (
-    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className="border-b border-line">
-        <div className="mx-auto flex min-h-14 max-w-5xl items-center justify-between gap-6 px-4 sm:px-6 md:min-h-16">
+    <div className="flex min-h-dvh flex-col">
+      <header className="on-inverse bg-inverse text-on-inverse">
+        <div className="ui-container flex flex-wrap items-center gap-x-6 md:flex-nowrap">
           <Link
             href={tabHref(slug, 'home')}
             prefetch={false}
-            className="min-w-0 truncate py-2 text-[1.0625rem] font-semibold tracking-tight"
+            className="min-w-0 flex-1 truncate py-3.5 font-display text-[1.25rem] font-bold tracking-tight md:py-0 md:text-[1.375rem]"
           >
             {displayName}
           </Link>
           <TabNav slug={slug} />
+          {localeSwitchAvailable ? (
+            <div className="shrink-0">
+              <HeaderLocale />
+            </div>
+          ) : null}
         </div>
       </header>
-      {children}
-      <LocaleFooter />
+      <div className="flex-1">{children}</div>
+      <footer className="border-t border-line">
+        <div className="ui-container flex flex-wrap items-center justify-between gap-4 py-8 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+          <p className="font-display text-[1.0625rem] font-bold">{displayName}</p>
+          <p className="text-[0.8125rem] text-ink-subtle">{messages.platform.name}</p>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -367,8 +367,8 @@ describe('PublishedMenu rendering', () => {
     expect(html).toContain('>Étlap</h1>');
     expect(html).toMatch(/<h2[^>]*lang="hu"[^>]*>Ebéd<\/h2>/);
     expect(html).toMatch(/<h3[^>]*lang="en"[^>]*>Mains<\/h3>/);
-    expect(html).toMatch(/<p lang="hu"[^>]*>Paradicsomleves<\/p>/);
-    expect(html).toMatch(/<p lang="en"[^>]*>Bread basket<\/p>/);
+    expect(html).toMatch(/<span lang="hu"[^>]*>Paradicsomleves<\/span>/);
+    expect(html).toMatch(/<span lang="en"[^>]*>Bread basket<\/span>/);
     expect(html).toContain(MESSAGES.hu.menu.unavailable);
   });
 
@@ -413,7 +413,7 @@ describe('PublishedMenu rendering', () => {
   it('renders descriptions as text with their line breaks', () => {
     const html = render(RICH);
     expect(html).toContain('Tomato soup short');
-    expect(html).toContain('class="menu-description">Tomato soup description\nsecond line<');
+    expect(html).toContain('class="dish-description">Tomato soup description\nsecond line<');
   });
 
   it('shows a neutral note for an empty section or menu, and none for a section with items', () => {
@@ -426,9 +426,19 @@ describe('PublishedMenu rendering', () => {
     for (const marker of ['ALT-TEXT', '<img', 'allergen', 'vegan', 'gluten', 'dietary']) {
       expect(html.toLowerCase()).not.toContain(marker.toLowerCase());
     }
-    // The only controls are the language buttons and the section links.
+    // Inside the menu content the only control is a dish's own "Details" disclosure (D-052): one
+    // per dish that has a description or options, none for the others. Options are never form
+    // controls: nothing can be selected, and there is no cart or order.
     const lists = html.slice(html.indexOf('menu-1-heading'));
-    expect(lists).not.toMatch(/<button|<input|<select|<textarea|<a /);
+    expect(lists).not.toMatch(/<button|<input|<select|<textarea|<a |checkbox|<form/);
+    // Options are labelled as information only, in the visitor's language.
+    expect(html).toContain(`(${MESSAGES.en.menu.optionsNote})`);
+    expect(render(RICH, 'hu')).toContain(`(${MESSAGES.hu.menu.optionsNote})`);
+    // RICH: every item has a description; only the soup has options.
+    expect(lists.match(/<details class="group"><summary class="dish-summary">/g)).toHaveLength(4);
+    const bare = render(MENU);
+    expect(bare).toContain('<div class="dish-plain">'); // no description, no options: no control
+    expect(bare).not.toContain('<details');
   });
 
   it('renders hostile tenant text as text, never as markup', () => {

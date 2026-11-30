@@ -2,8 +2,8 @@
 
 import { useParams } from 'next/navigation';
 
+import { EmptyStateLink, StatePage } from '../../../customer/empty-state';
 import { ErrorState } from '../../../customer/error-state';
-import { EmptyStateLink } from '../../../customer/empty-state';
 import { tabHref } from '../../../customer/tabs';
 import { useMessages } from '../../../i18n/client';
 
@@ -17,13 +17,13 @@ export default function MenuError({ retry }: { error: Error; retry: () => void }
   const messages = useMessages();
   const { tenant } = useParams<{ tenant: string }>();
   return (
-    <main id="main" className="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 md:pt-14">
+    <StatePage>
       <ErrorState
         retry={retry}
         secondary={
           <EmptyStateLink href={tabHref(tenant, 'home')}>{messages.empty.backHome}</EmptyStateLink>
         }
       />
-    </main>
+    </StatePage>
   );
 }

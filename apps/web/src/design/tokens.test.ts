@@ -5,7 +5,15 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { COLOR_TOKENS, CONTRAST_REQUIREMENTS, FONT_SANS, contrastRatio } from './tokens';
+import {
+  COLOR_TOKENS,
+  CONTRAST_REQUIREMENTS,
+  FONT_DISPLAY,
+  FONT_FILE,
+  FONT_LICENSE,
+  FONT_SANS,
+  contrastRatio,
+} from './tokens';
 
 const SRC = join(import.meta.dirname, '..');
 const GLOBALS = join(SRC, 'app', 'globals.css');
@@ -42,11 +50,31 @@ describe('token values', () => {
     for (const value of Object.values(COLOR_TOKENS)) expect(value).toMatch(/^#[0-9a-f]{6}$/);
   });
 
-  it('the font stack matches and loads no web font', () => {
+  it('the font stacks match tokens.ts, and the stylesheet loads no font itself', () => {
     const normalize = (s: string) => s.replace(/['"\s]/g, '');
     const declared = /--font-sans:\s*([^;]+);/.exec(themeBlock())?.[1] ?? '';
     expect(normalize(declared)).toBe(normalize(FONT_SANS));
-    expect(css).not.toMatch(/@font-face|fonts\.googleapis|url\(/);
+    const display = /--font-display:\s*([^;]+);/.exec(themeBlock())?.[1] ?? '';
+    expect(normalize(display)).toBe(normalize(FONT_DISPLAY));
+    // The font is loaded only by next/font/local in the root layout, never from CSS.
+    expect(css).not.toMatch(/@font-face|url\(/);
+  });
+
+  it('Inter is self-hosted with its licence, and no third-party font host is used (D-052)', () => {
+    const fonts = join(SRC, 'fonts');
+    const file = readFileSync(join(fonts, FONT_FILE));
+    expect(file.subarray(0, 4).toString('latin1')).toBe('wOF2'); // a real WOFF2 file
+    expect(file.length).toBeLessThan(150_000); // the subset, not the 350 KB full font
+    expect(readFileSync(join(fonts, FONT_LICENSE), 'utf8')).toMatch(/SIL Open Font License/);
+    const layout = readFileSync(join(SRC, 'app', 'layout.tsx'), 'utf8');
+    expect(layout).toContain(`from 'next/font/local'`);
+    expect(layout).toContain(`'../fonts/${FONT_FILE}'`);
+    const offenders = sourceFiles(SRC).filter((f) =>
+      /next\/font\/google|fonts\.googleapis|fonts\.gstatic|use\.typekit|fonts\.bunny/.test(
+        readFileSync(f, 'utf8'),
+      ),
+    );
+    expect(offenders.map((f) => relative(SRC, f))).toEqual([]);
   });
 });
 

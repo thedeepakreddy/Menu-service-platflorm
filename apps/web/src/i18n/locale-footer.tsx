@@ -13,7 +13,7 @@ export function LocaleFooter() {
   if (!localeSwitchAvailable) return null;
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+      <div className="ui-container py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <LocaleSwitcher />
       </div>
     </footer>

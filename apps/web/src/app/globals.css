@@ -1,41 +1,46 @@
 @import 'tailwindcss';
 
 /*
- * Platform design tokens, default preset "Porcelain" (Phase 3; D-040 O-3). Values mirror
- * src/design/tokens.ts; a test keeps them identical and checks contrast.
+ * Platform design tokens, default preset "Noir" (Phase 3, D-040 O-3; customer UI redesign, D-052).
+ * Values mirror src/design/tokens.ts; a test keeps them identical and checks contrast.
  *
  * `--color-*: initial` removes Tailwind's default palette, so only these semantic roles exist as
  * utilities (`bg-surface`, `text-ink-muted`, …) and a raw palette class cannot even be built.
+ * Strict monochrome: the interface has no hue at all (food photography, once an approved media
+ * capability exists, is meant to be the only colour).
  */
 @theme {
   --color-*: initial;
-  --color-surface: #f6f6f3;
-  --color-surface-raised: #ffffff;
-  --color-surface-sunken: #eaece7;
-  --color-ink: #17211c;
-  --color-ink-muted: #48544d;
-  --color-ink-subtle: #5a6660;
-  --color-line: #dce0da;
-  --color-line-strong: #78837c;
-  --color-accent: #1f5c45;
-  --color-accent-strong: #174836;
-  --color-on-accent: #ffffff;
-  --color-accent-soft: #dcebe2;
-  --color-accent-ink: #174836;
-  --color-focus: #1d4ed8;
-  --color-danger: #b42318;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f3f3f3;
+  --color-surface-sunken: #e8e8e8;
+  --color-ink: #000000;
+  --color-ink-muted: #545454;
+  --color-ink-subtle: #5e5e5e;
+  --color-line: #e2e2e2;
+  --color-line-strong: #757575;
+  --color-inverse: #000000;
+  --color-inverse-raised: #262626;
+  --color-on-inverse: #ffffff;
+  --color-on-inverse-muted: #b8b8b8;
+  --color-focus: #000000;
+  --color-focus-inverse: #ffffff;
   --color-transparent: transparent;
   --color-current: currentColor;
 
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', sans-serif;
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  /* Display type is Inter too, heavier and tighter (optical size follows the font size). */
+  --font-display:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
 
-  --radius-control: 0.75rem;
-  --radius-card: 1.25rem;
+  --radius-control: 0.5rem;
+  --radius-panel: 1rem;
 
-  --shadow-card: 0 1px 2px rgb(23 33 28 / 0.06), 0 4px 16px rgb(23 33 28 / 0.06);
-  --shadow-bar: 0 -1px 0 rgb(23 33 28 / 0.08), 0 -4px 16px rgb(23 33 28 / 0.05);
+  /* One quiet elevation, for the floating facts bar only. */
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.1);
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
@@ -54,6 +59,8 @@
     background-color: var(--color-surface);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-feature-settings: 'kern', 'liga', 'calt';
+    font-optical-sizing: auto;
   }
 
   /* One visible, high-contrast focus indicator for every focusable element (WCAG 2.4.7, 2.4.13). */
@@ -61,6 +68,11 @@
     outline: 3px solid var(--color-focus);
     outline-offset: 3px;
     border-radius: 0.25rem;
+  }
+
+  /* Inside black areas the ring turns white, so it keeps its contrast. */
+  .on-inverse :focus-visible {
+    outline-color: var(--color-focus-inverse);
   }
 
   /* Honour reduced-motion preferences everywhere (WCAG 2.3.3; P3-12). */
@@ -77,63 +89,151 @@
 }
 
 /*
- * Customer menu components (Phase 5 Run 2). The menu repeats these elements once per item and
- * option, and Next.js sends server-rendered markup twice (HTML and the React payload), so each
- * repeated element carries ONE class instead of its utility list: a 2,000-item menu's page
- * shrinks substantially (measured in docs/architecture/phase-5-run-2-plan.md §9). Same tokens,
- * same appearance.
+ * Customer interface components (redesign, D-052). Repeated elements carry ONE class each: a large
+ * menu is sent twice (HTML and the React payload), so short class lists keep pages light (R2-7).
+ * Black chrome, white reading surfaces, serif display type; grey pills only for tags and states.
  */
 @layer components {
-  .menu-item {
-    @apply py-4;
+  /* Layout and type */
+  .ui-container {
+    @apply mx-auto w-full max-w-[76rem] px-4 sm:px-6 lg:px-10;
   }
-  .menu-item-head {
-    @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1;
+  .ui-eyebrow {
+    @apply text-[0.75rem] font-semibold tracking-[0.1em] text-ink-muted uppercase;
   }
-  .menu-item-name {
-    @apply min-w-0 font-medium wrap-break-word;
+  .ui-display {
+    @apply font-display font-extrabold tracking-[-0.03em] text-balance wrap-break-word;
   }
-  .menu-price {
-    @apply text-right text-ink-muted tabular-nums;
+  .ui-page-title {
+    @apply font-display text-[2.5rem] leading-[1.02] font-extrabold tracking-[-0.035em] md:text-[3.5rem];
   }
-  .menu-note {
-    @apply mt-1 text-sm text-ink-subtle;
+
+  /* Actions */
+  .ui-button {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-inverse px-6 text-[0.9375rem] font-semibold text-on-inverse transition-colors duration-150 ease-standard hover:bg-inverse-raised;
   }
-  .menu-badges {
-    @apply mt-2 flex flex-wrap gap-1.5;
+  .ui-button-light {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-on-inverse px-6 text-[0.9375rem] font-semibold text-inverse transition-colors duration-150 ease-standard hover:bg-surface-sunken;
   }
-  .menu-flag,
-  .menu-status {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium;
+  .ui-button-outline {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink bg-surface px-6 text-[0.9375rem] font-semibold text-ink transition-colors duration-150 ease-standard hover:bg-surface-muted;
   }
-  .menu-flag {
-    @apply bg-accent-soft text-accent-ink;
+  .ui-link {
+    @apply inline-flex min-h-11 items-center gap-1.5 font-semibold underline-offset-4 hover:underline;
   }
-  .menu-status {
-    @apply border border-line-strong text-ink-muted;
+
+  /* Pills: grey tags and outlined states (never colour) */
+  .ui-tag {
+    @apply inline-flex items-center rounded-full bg-surface-sunken px-2.5 py-0.5 text-[0.75rem] font-semibold whitespace-nowrap;
   }
-  .menu-lead {
-    @apply mt-2 text-ink-muted wrap-break-word;
+  .ui-state {
+    @apply inline-flex items-center rounded-full border border-line-strong px-2.5 py-0.5 text-[0.75rem] font-semibold whitespace-nowrap text-ink-muted;
   }
-  .menu-description {
-    @apply mt-2 text-[0.9375rem] leading-relaxed whitespace-pre-line text-ink-subtle wrap-break-word;
+
+  /* Menu: section chips (sticky strip) */
+  .chip {
+    @apply inline-flex min-h-10 items-center rounded-full border border-line-strong bg-surface px-4 text-[0.9375rem] font-medium whitespace-nowrap transition-colors duration-150 ease-standard hover:border-ink;
   }
-  .menu-group {
-    @apply mt-3 rounded-control bg-surface-sunken px-4 py-3 text-[0.9375rem];
+  .chip-current {
+    @apply inline-flex min-h-10 items-center rounded-full border border-inverse bg-inverse px-4 text-[0.9375rem] font-semibold whitespace-nowrap text-on-inverse;
   }
-  .menu-group-title {
-    @apply wrap-break-word;
+  .chip-group {
+    @apply inline-flex min-h-10 items-center px-1 text-[0.75rem] font-bold tracking-[0.1em] whitespace-nowrap text-ink-muted uppercase;
   }
-  .menu-options {
-    @apply mt-1.5 space-y-1;
+
+  /* Menu: sections */
+  .menu-h2 {
+    @apply border-t-4 border-ink pt-5 font-display text-[2rem] leading-tight font-extrabold tracking-[-0.03em] text-balance wrap-break-word md:text-[2.5rem];
   }
-  .menu-option {
-    @apply flex flex-wrap items-baseline justify-between gap-x-4;
+  .menu-h3 {
+    @apply font-display text-[1.625rem] leading-tight font-extrabold tracking-[-0.025em] text-balance wrap-break-word md:text-[1.875rem];
   }
-  .menu-option-name {
+  .menu-h4 {
+    @apply text-[0.8125rem] font-bold tracking-[0.1em] text-ink-muted uppercase wrap-break-word;
+  }
+  .menu-list {
+    @apply mt-3 grid grid-cols-[minmax(0,1fr)] items-start lg:grid-cols-2 lg:gap-x-12;
+  }
+
+  /* Menu: one dish */
+  .dish {
+    @apply border-b border-line;
+  }
+  .dish-summary {
+    @apply flex cursor-pointer list-none items-start gap-x-4 py-5 [&::-webkit-details-marker]:hidden;
+  }
+  .dish-plain {
+    @apply flex items-start gap-x-4 py-5;
+  }
+  .dish-main {
+    @apply min-w-0 flex-1;
+  }
+  .dish-name {
+    @apply font-display text-[1.125rem] leading-snug font-bold tracking-[-0.01em] wrap-break-word;
+  }
+  .dish-name-off {
+    @apply font-display text-[1.125rem] leading-snug font-bold tracking-[-0.01em] text-ink-muted wrap-break-word;
+  }
+  .dish-tags {
+    @apply mt-1.5 flex flex-wrap gap-1.5;
+  }
+  .dish-lead {
+    @apply mt-1.5 text-[0.9375rem] leading-snug text-ink-muted wrap-break-word;
+  }
+  .dish-note {
+    @apply mt-1 text-[0.8125rem] text-ink-subtle;
+  }
+  .dish-side {
+    @apply flex shrink-0 flex-col items-end gap-2 text-right;
+  }
+  .dish-price {
+    @apply text-[1rem] font-semibold tabular-nums;
+  }
+  /* "Details" with a CSS chevron (no SVG per dish: large menus repeat this 2,000 times). */
+  .dish-more {
+    @apply inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-ink-muted;
+  }
+  .dish-more::after {
+    content: '';
+    width: 0.45em;
+    height: 0.45em;
+    margin-top: -0.2em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 150ms var(--ease-standard);
+  }
+  details[open] .dish-more::after {
+    margin-top: 0.2em;
+    transform: rotate(-135deg);
+  }
+  .dish-body {
+    @apply pb-6;
+  }
+  .dish-description {
+    @apply text-[0.9375rem] leading-relaxed whitespace-pre-line text-ink-muted wrap-break-word;
+  }
+
+  /* Menu: informational modifier groups (never selectable) */
+  .mods-heading {
+    @apply mt-4 text-[0.9375rem] font-semibold;
+  }
+  .mods {
+    @apply mt-2 overflow-hidden rounded-[var(--radius-panel)] border border-line;
+  }
+  .mods-title {
+    @apply flex flex-wrap items-baseline gap-x-2 bg-surface-muted px-4 py-2.5 text-[0.875rem] wrap-break-word;
+  }
+  .mods-rule {
+    @apply text-[0.8125rem] text-ink-subtle;
+  }
+  .mod {
+    @apply flex items-baseline justify-between gap-x-4 border-t border-line px-4 py-2.5 text-[0.9375rem];
+  }
+  .mod-name {
     @apply min-w-0 wrap-break-word;
   }
-  .menu-muted {
-    @apply text-ink-muted;
+  .mod-price {
+    @apply shrink-0 text-ink-muted tabular-nums;
   }
 }

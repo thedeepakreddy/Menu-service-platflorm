@@ -14,3 +14,8 @@ export function tabHref(slug: string, tab: Tab): string {
 export function activeTab(slug: string, pathname: string): Tab | undefined {
   return TABS.find((tab) => pathname === tabHref(slug, tab));
 }
+
+/** The other tabs of a venue, for the "elsewhere" links of a state page. */
+export function otherTabs(current: Tab): Tab[] {
+  return TABS.filter((t) => t !== current);
+}

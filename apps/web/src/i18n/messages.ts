@@ -39,6 +39,13 @@ const en = {
     /** Home when the menu state could not be determined: claims neither. */
     introNeutral: 'Explore the venue’s pages below.',
     viewMenu: 'View the menu',
+    /** Facts strip labels (values are real counts and the menu's languages). */
+    factMenus: 'Menus',
+    factDishes: 'Dishes',
+    factLanguages: 'Languages',
+    featuredHeading: 'Featured',
+    onTheMenuHeading: 'On the menu',
+    moreHeading: 'Also here',
     exploreHeading: 'Explore',
     menuHint: 'Dishes and drinks',
     offersHint: 'Current promotions',
@@ -76,6 +83,10 @@ const en = {
     sectionsLabel: 'Menu sections',
     languageLabel: 'Menu language',
     languageChange: 'Change menu language',
+    /** Opens a dish's full description and options (informational only). */
+    details: 'Details',
+    optionsHeading: 'Options',
+    optionsNote: 'For information only',
     /** On an item shown in its original language because no translation exists. */
     inLanguage: { en: 'In English', hu: 'In Hungarian' },
     partlyUntranslated:
@@ -121,6 +132,12 @@ const hu: Messages = {
       'Az étlap már itt olvasható. Az ajánlatok és a hely adatai itt jelennek meg, amint a hely közzéteszi őket.',
     introNeutral: 'Az alábbi oldalakon fedezheti fel a helyet.',
     viewMenu: 'Az étlap megtekintése',
+    factMenus: 'Étlapok',
+    factDishes: 'Ételek és italok',
+    factLanguages: 'Nyelvek',
+    featuredHeading: 'Kiemelt',
+    onTheMenuHeading: 'Az étlapon',
+    moreHeading: 'Még itt',
     exploreHeading: 'Fedezze fel',
     menuHint: 'Ételek és italok',
     offersHint: 'Aktuális ajánlatok',
@@ -153,6 +170,9 @@ const hu: Messages = {
     sectionsLabel: 'Az étlap részei',
     languageLabel: 'Az étlap nyelve',
     languageChange: 'Az étlap nyelvének módosítása',
+    details: 'Részletek',
+    optionsHeading: 'Választási lehetőségek',
+    optionsNote: 'Csak tájékoztatásul',
     inLanguage: { en: 'Angolul', hu: 'Magyarul' },
     partlyUntranslated:
       'Az étlap egyes részei nincsenek lefordítva magyarra. Ezek eredeti nyelvükön, megjelölve láthatók.',

@@ -1,5 +1,6 @@
 'use client';
 
+import { StatePage } from '../customer/empty-state';
 import { ErrorState } from '../customer/error-state';
 
 /**
@@ -8,8 +9,8 @@ import { ErrorState } from '../customer/error-state';
  */
 export default function ErrorPage({ retry }: { error: Error; retry: () => void }) {
   return (
-    <main id="main" className="mx-auto max-w-5xl px-4 pt-10 pb-12 sm:px-6 md:pt-20">
+    <StatePage>
       <ErrorState retry={retry} />
-    </main>
+    </StatePage>
   );
 }

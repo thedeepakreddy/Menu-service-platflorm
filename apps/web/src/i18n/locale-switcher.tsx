@@ -32,10 +32,10 @@ export function LocaleSwitcher({
       method="post"
       action={LOCALE_SWITCH_PATH}
       aria-label={changeLabel ?? messages.locale.change}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1"
     >
       <input type="hidden" name="return" value={pathname} />
-      <span className="text-sm text-ink-muted">{label ?? messages.locale.label}</span>
+      <span className="ui-eyebrow">{label ?? messages.locale.label}</span>
       <span className="flex gap-1">
         {locales.map((locale) => {
           const isCurrent = locale === current;
@@ -48,10 +48,10 @@ export function LocaleSwitcher({
               lang={locale}
               aria-pressed={isCurrent}
               className={[
-                'min-h-11 rounded-control px-3 text-sm',
+                'min-h-11 border-b-2 px-2 text-[0.9375rem]',
                 isCurrent
-                  ? 'bg-accent-soft font-semibold text-accent-ink'
-                  : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
+                  ? 'border-ink font-bold text-ink'
+                  : 'border-transparent font-medium text-ink-muted hover:text-ink',
               ].join(' ')}
             >
               {messages.locale.names[locale]}
