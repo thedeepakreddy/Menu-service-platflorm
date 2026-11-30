@@ -112,23 +112,28 @@ test.describe('localized shell (O-2, O-10)', () => {
   });
 });
 
-test.describe('fixed tab bar (phones)', () => {
-  test('at the end of the page, nothing is hidden behind the tab bar', async ({ page }) => {
+test.describe('end of page (redesign D-052: no fixed bar)', () => {
+  test('at the end of the page, the last control is fully reachable and on top', async ({
+    page,
+  }) => {
     for (const path of ['/e2e-long', '/e2e-cafe/menu']) {
       await page.goto(path);
       await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);
       });
       // The last interactive element on the page must be the topmost element at its centre.
-      const last = page.getByRole('button', { name: 'Magyar' });
+      const last = page.locator('main a, main button').last();
       await expect(last).toBeInViewport();
       const box = await last.boundingBox();
       expect(box, path).not.toBeNull();
-      const hit = await page.evaluate(
-        ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest('button')?.textContent ?? '',
+      const onTop = await last.evaluate(
+        (el, [x, y]) => {
+          const hit = document.elementFromPoint(x ?? 0, y ?? 0);
+          return hit !== null && (hit === el || el.contains(hit));
+        },
         [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2],
       );
-      expect(hit, path).toBe('Magyar');
+      expect(onTop, path).toBe(true);
     }
   });
 });

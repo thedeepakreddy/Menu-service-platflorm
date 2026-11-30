@@ -1,8 +1,18 @@
 // Locale choice (Phase 3 M3.4; D-040 O-2, O-10; P3-07, P3-08): a CSRF-checked form POST that
 // works with and without JavaScript, a session-only cookie, and no open redirect.
+import type { Page } from '@playwright/test';
+
 import { expect, test, visitorHeaders } from './fixtures.js';
 
 const PAGE = '/e2e-cafe/menu';
+
+/**
+ * Opens the language menu in the venue header (redesign, D-052: a native disclosure, which also
+ * works without JavaScript). Its summary's accessible name is "Language: EN" / "Nyelv: HU".
+ */
+async function openLanguage(page: Page) {
+  await page.getByRole('banner').locator('summary').click();
+}
 const COOKIE = '__Host-platform-locale';
 
 test.describe('language choice', () => {
@@ -12,14 +22,21 @@ test.describe('language choice', () => {
   }) => {
     await page.goto(PAGE);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await openLanguage(page);
     await page.getByRole('button', { name: 'Magyar' }).click();
     await expect(page).toHaveURL(PAGE);
     await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Az étlap hamarosan érkezik');
+    await expect(page.getByRole('banner').locator('summary')).toContainText('HU');
+    await openLanguage(page);
     await expect(page.getByRole('button', { name: 'Magyar' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    // Escape closes the language menu and returns focus to it (redesign, D-052).
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Magyar' })).toBeHidden();
+    await expect(page.getByRole('banner').locator('summary')).toBeFocused();
 
     const cookie = (await context.cookies()).find((c) => c.name === COOKIE);
     expect(cookie).toMatchObject({
@@ -40,6 +57,7 @@ test.describe('language choice', () => {
       'A hely adatai hamarosan elérhetők',
     );
 
+    await openLanguage(page);
     await page.getByRole('button', { name: 'English' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
@@ -52,6 +70,7 @@ test.describe('language choice', () => {
     const page = await context.newPage();
     await page.goto(PAGE);
     await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
+    await openLanguage(page);
     await page.getByRole('button', { name: 'English' }).click();
     await page.goto('/e2e-cafe');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -65,6 +84,7 @@ test.describe('language choice', () => {
     });
     const page = await context.newPage();
     await page.goto(PAGE);
+    await openLanguage(page); // native <details>: opens without JavaScript
     await page.getByRole('button', { name: 'Magyar' }).click();
     await expect(page).toHaveURL(PAGE);
     await expect(page.locator('html')).toHaveAttribute('lang', 'hu');

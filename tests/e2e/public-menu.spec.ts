@@ -10,10 +10,17 @@ import { LONG_ITEM_NAME } from './menu-fixture-data.js';
 
 const MENU = '/e2e-menu/menu';
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
-const rowsOf = async (page: Page) =>
-  (await page.locator('main section > ul > li').allInnerTexts()).map((t) =>
+/** Every dish row's text, with every "Details" disclosure opened first (redesign, D-052). */
+const rowsOf = async (page: Page) => {
+  await page.evaluate(() => {
+    for (const d of Array.from(document.querySelectorAll('main details'))) {
+      (d as HTMLDetailsElement).open = true;
+    }
+  });
+  return (await page.locator('main section > ul > li').allInnerTexts()).map((t) =>
     plain(t).replace(/\s+/g, ' ').trim(),
   );
+};
 
 /** Text that the fixture publishes but that must never reach a customer page. */
 const NEVER_SHOWN = [
@@ -51,12 +58,13 @@ test.describe('published menu', () => {
       'Seasonal specials',
     ]);
     expect(await rowsOf(page)).toEqual([
-      'Tomato soup €6.50 Featured New Slow-cooked with basil Served with toasted bread. ' +
-        'A smaller bowl is available. Size · Required · Choose: 1 Small \u2212€0.50 Regular ' +
-        'Large · unavailable +€1.50',
+      'Tomato soup Featured New Slow-cooked with basil €6.50 Details Served with toasted ' +
+        'bread. A smaller bowl is available. Options (For information only) Size Required · ' +
+        'Choose: 1 Small \u2212€0.50 Regular Large · unavailable +€1.50',
       'Bread basket Price on request',
-      'Spaghetti al pomodoro from €12.00 Seasonal Fresh tomatoes and olive oil ' +
-        'Extras · Optional · Choose: up to 2 Parmesan +€1.00 Chili oil',
+      'Spaghetti al pomodoro Seasonal Fresh tomatoes and olive oil from €12.00 Details ' +
+        'Options (For information only) Extras Optional · Choose: up to 2 Parmesan +€1.00 ' +
+        'Chili oil',
       'Lasagne €14.50 Currently unavailable',
       `${LONG_ITEM_NAME} €9.90`,
       'Espresso €2.50',
@@ -113,10 +121,11 @@ test.describe('languages (D-051)', () => {
     const rows = await rowsOf(page);
     expect(rows[0]).toBe(
       // The translated record only: its own short description, and no borrowed English one.
-      'Paradicsomleves 6,50 EUR Kiemelt Új Bazsalikommal, lassan főzve Méret · Kötelező · ' +
-        'Válasszon: 1 Kicsi \u22120,50 EUR Regular Nagy · nem elérhető +1,50 EUR',
+      'Paradicsomleves Kiemelt Új Bazsalikommal, lassan főzve 6,50 EUR Részletek ' +
+        'Választási lehetőségek (Csak tájékoztatásul) Méret Kötelező · Válasszon: 1 Kicsi ' +
+        '\u22120,50 EUR Regular Nagy · nem elérhető +1,50 EUR',
     );
-    expect(rows[1]).toBe('Bread basket Az árról érdeklődjön Angolul');
+    expect(rows[1]).toBe('Bread basket Angolul Az árról érdeklődjön');
     await expect(main.getByText('Paradicsomleves')).toHaveAttribute('lang', 'hu');
     await expect(main.getByText('Regular')).toHaveAttribute('lang', 'en');
     expect(await page.content()).not.toContain('Served with toasted bread');
@@ -176,17 +185,14 @@ test.describe('section navigation', () => {
     await expect(nav).toBeVisible();
     const links = nav.getByRole('link');
     const names = await links.allTextContents();
-    // Subcategories are listed from 1024 px (the side column).
-    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
-    expect(names).toEqual([
-      'Lunch',
-      'Starters',
-      'Mains',
-      ...(wide ? ['Pasta', 'Seasonal specials'] : []),
-      'Desserts',
-      'Drinks',
-      'Coffee',
-    ]);
+    // Menus lead their group; categories are chips; subcategories are headings, not chips
+    // (redesign, D-052), at every width.
+    expect(names).toEqual(['Lunch', 'Starters', 'Mains', 'Desserts', 'Drinks', 'Coffee']);
+    // Before scrolling, the first category is the one being read.
+    await expect(nav.getByRole('link', { name: 'Starters' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
     const coffee = nav.getByRole('link', { name: 'Coffee' });
     await coffee.focus();
     await page.keyboard.press('Enter');
@@ -206,7 +212,8 @@ test.describe('Home and Menu agree (G-420)', () => {
     await page.goto('/e2e-menu');
     await expect(page.getByText('The menu is published here.', { exact: false })).toBeVisible();
     await expect(page.getByText('will appear here as soon as', { exact: false })).toHaveCount(0);
-    await page.getByRole('main').getByRole('link', { name: 'View the menu' }).click();
+    // The hero's call to action (a second "View the menu" link leads the Featured section).
+    await page.getByRole('main').getByRole('link', { name: 'View the menu' }).first().click();
     await expect(page).toHaveURL('/e2e-menu/menu');
     await expect(page.getByRole('heading', { level: 2, name: 'Lunch' })).toBeVisible();
   });
@@ -494,36 +501,33 @@ test.describe('keyboard', () => {
       if (stop === null) break;
       expect(stop.outline, `focus indicator on "${stop.name}"`).toBe(true);
       stops.push(stop.name);
-      if (
-        stops.length > 2 &&
-        stops.at(-1) === 'Magyar' &&
-        stops.at(-2) === 'English' &&
-        stops.length > 10
-      )
-        break;
+      if (stops.filter((x) => x === stop.name).length > 1) break; // focus wrapped around
     }
-    // Subcategory links are listed from 1024 px (the side column); phones and tablets list
-    // menus and categories only. Items themselves are never focus stops (nothing to operate).
-    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
-    expect(stops).toEqual([
+    // Redesign (D-052): the header's language menu, then the menu's own language choice, the
+    // section chips, and one "Details" disclosure per dish that has a description or options.
+    // Dishes without details are not focus stops (nothing to operate).
+    expect(stops.slice(0, 15)).toEqual([
       'Skip to content',
       'E2E Trattoria',
       'Home',
       'Menu',
       'Offers',
       'Info',
+      'Language: EN',
       'English',
       'Magyar',
       'Lunch',
       'Starters',
       'Mains',
-      ...(wide ? ['Pasta', 'Seasonal specials'] : []),
       'Desserts',
       'Drinks',
       'Coffee',
-      'English',
-      'Magyar',
     ]);
+    expect(stops.slice(15, 17).map((s) => s.split('Featured')[0]?.split('Seasonal')[0])).toEqual([
+      'Tomato soup',
+      'Spaghetti al pomodoro',
+    ]);
+    expect(stops.slice(15, 17).every((s) => s.endsWith('Details'))).toBe(true);
   });
 
   test('the skip link moves focus to the menu content', async ({ page }) => {
@@ -568,8 +572,10 @@ test.describe('large menu (performance observation, Run 2 §7)', () => {
     const res = await page.goto('/e2e-large/menu', { waitUntil: 'load' });
     expect(res?.status()).toBe(200);
     const bytes = (await res?.body())?.length ?? 0;
-    await expect(page.locator('main li.menu-item')).toHaveCount(2_000);
-    await expect(page.locator('main li.menu-option')).toHaveCount(6_000);
+    await expect(page.locator('main li.dish')).toHaveCount(2_000);
+    await expect(page.locator('main li.mod')).toHaveCount(6_000);
+    // Options sit in closed disclosures: present for every dish, laid out only when opened.
+    await expect(page.locator('main details[open]')).toHaveCount(0);
     await expect(
       page.getByRole('navigation', { name: 'Az étlap részei' }).getByRole('link'),
     ).toHaveCount(44);
@@ -593,5 +599,28 @@ test.describe('large menu (performance observation, Run 2 §7)', () => {
       );
     }
     await context.close();
+  });
+});
+
+test.describe('dish details (redesign, D-052)', () => {
+  test('closed by default; opened and closed by keyboard; options are never selectable', async ({
+    page,
+  }) => {
+    await page.goto(MENU);
+    const soup = page.locator('main li.dish').filter({ hasText: 'Tomato soup' });
+    const summary = soup.locator('summary');
+    await expect(soup.locator('details')).not.toHaveAttribute('open');
+    await expect(soup.getByText('Served with toasted bread.')).toBeHidden();
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await expect(soup.locator('details')).toHaveAttribute('open');
+    await expect(soup.getByText('Served with toasted bread.')).toBeVisible();
+    await expect(soup.getByText('For information only', { exact: false })).toBeVisible();
+    await expect(soup.locator('input, select, button, [role="checkbox"], form')).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(soup.locator('details')).not.toHaveAttribute('open');
+    // A dish without a description or options has no disclosure at all.
+    const bread = page.locator('main li.dish').filter({ hasText: 'Bread basket' });
+    await expect(bread.locator('details, summary')).toHaveCount(0);
   });
 });

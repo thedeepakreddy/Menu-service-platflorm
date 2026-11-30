@@ -102,7 +102,7 @@ test.describe('axe, error state (API unavailable)', () => {
 });
 
 test.describe('keyboard (WCAG 2.1.1, 2.4.3, 2.4.7)', () => {
-  test('tab order is skip link, venue, navigation, content, language; every stop shows focus', async ({
+  test('tab order is skip link, venue, navigation, language, content; every stop shows focus', async ({
     page,
   }) => {
     await page.goto('/e2e-cafe');
@@ -129,11 +129,11 @@ test.describe('keyboard (WCAG 2.1.1, 2.4.3, 2.4.7)', () => {
       'Menu',
       'Offers',
       'Info',
-      'MenuDishes and drinks',
-      'OffersCurrent promotions',
-      'InfoHours, location and contact',
-      'English',
-      'Magyar',
+      // Redesign (D-052): the language control sits in the header, before the content.
+      'Language: EN',
+      'MenuThe menu is on its way',
+      'OffersNo offers right now',
+      'InfoVenue details coming soon',
     ]);
   });
 
