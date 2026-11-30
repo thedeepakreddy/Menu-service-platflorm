@@ -102,4 +102,7 @@ Mutation testing is targeted, not exhaustive.
   scope (about 16 s locally, more on CI).
 - **Fix:** the query was replaced by the count-based form above (about 0.4 s). No product code
   changed.
-- **Result:** the follow-up commit's CI is recorded in STATUS.
+- **Result:** CI #58 (run 46332980954) passed on the follow-up commit `d604a32`. That result is
+  recorded in the Phase 8a completion report delivered to the owner, not in STATUS: a commit
+  cannot record its own CI run. (Corrected in the post-8a review; this line previously said the
+  result was recorded in STATUS.)
