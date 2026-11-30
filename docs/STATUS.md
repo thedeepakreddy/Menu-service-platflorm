@@ -15,7 +15,7 @@ _Last updated: 2026-11-30_
 | 2     | Tenant & identity                        | **CLOSED** 2026-11-28 — **PASS WITH CONDITIONS**. Verified closure commit `8016cc8` (clean room + CI #27 success). Owner accepted R-01 – R-08 (Phase 2 only, not production approval); PP-01 – PP-11 open                                                                                                                   | See "Phase 2 formal closure"; [`audit/phase-2-remediation-report.md`](audit/phase-2-remediation-report.md) §26 |
 | 3     | Customer platform foundation             | **CLOSED** 2026-11-28 — accepted by the owner (D-042). Code commit `a9e27a2` (CI #39 success, clean room); closure documentation `d3a3a58` (CI #40 success). Residuals G-50 – G-57; PP-01 – PP-11 open                                                                                                                      | See "Phase 3 formal closure"; [`audit/phase-3-report.md`](audit/phase-3-report.md)                             |
 | 4     | Menu domain                              | **CLOSED** (M4.6, 2026-11-29). M4.0 – M4.5 delivered with exact-commit CI (#41 – #50); code baseline `f8e9c99`; [closure report](audit/phase-4-closure-report.md). Not production-ready (PP-01 – PP-11 open); G-411 open; owner review of the closure record pending                                                        | [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md)                                                 |
-| 5     | Customer experience                      | **Run 1 (public customer experience foundation) delivered — awaiting owner review** (2026-11-30; D-050; [plan and record](architecture/phase-5-run-1-plan.md)). Run 2 and Run 3 not started and not authorized. Not production-ready                                                                                        | See "Phase 5 Run 1" below                                                                                      |
+| 5     | Customer experience                      | **Run 1** delivered (D-050; CI #61 on `d338a55`). **Run 2 (complete customer menu experience) delivered — awaiting owner review** (2026-11-30; D-051; [plan and record](architecture/phase-5-run-2-plan.md)). Run 3 not started and not authorized. Not production-ready                                                    | See "Phase 5 Run 1" and "Phase 5 Run 2" below                                                                  |
 | 6     | Owner workspace                          | not started                                                                                                                                                                                                                                                                                                                 | —                                                                                                              |
 | 7     | QR & promotions                          | not started                                                                                                                                                                                                                                                                                                                 | —                                                                                                              |
 | 8     | Publishing & analytics                   | split by D-044: **8a publishing core COMPLETE — verified with documented open gaps** (2026-11-30; 8a.1 – 8a.3, 8a.2.4 checkpoint; D-045 – D-048; [verification report](audit/phase-8a-verification-report.md)); not production-ready; independent review (PP-10) pending. **8b analytics** keeps this position, not started | [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md)                   |
@@ -1183,3 +1183,51 @@ owner's review). Plan, scope line, states and test plan:
   G-50 – G-57, PP-01 – PP-11 (PP-10 is not an independent review). G-414 accepted residual and
   G-412 accepted trade-off unchanged.
 - **Not production-ready.** Run 2 and Run 3 not started.
+
+## Phase 5 Run 2 — Complete customer menu experience (2026-11-30)
+
+Authorization, D-050 disposition and choices: [D-051](DECISIONS.md#d-051) (choices proposed,
+for the owner's review). Plan, data mapping and outcome:
+[`architecture/phase-5-run-2-plan.md`](architecture/phase-5-run-2-plan.md).
+
+- **Baseline:** `d338a55` (= origin), CI #61 success on that SHA; PDFs verified; G-401 open.
+- **What changed:**
+  - web: the menu view, rendering, section navigation, menu language choice and Home state;
+  - tests and test fixtures.
+  - No API, contract, schema, migration, privilege, RLS, rate-limit, cache, compression or
+    timeout change. No new dependency.
+
+| Requirement                                                 | Code paths                                                                           | Tests                                                                    | Status                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | --------------------- |
+| Item content, prices, deltas, flags, groups, options (R2-1) | `customer/menu-view.ts`, `customer/published-menu.tsx`, `app/globals.css`            | `menu-view.test.ts`; e2e content; DB `public-experience-run2.db.test.ts` | implemented; verified |
+| Languages and transparent missing translations (R2-2, R2-3) | `menu-view.ts`, `published-menu.tsx`, `i18n/locale-switcher.tsx`, `i18n/messages.ts` | `menu-view.test.ts`; e2e languages (switch, missing, unsupported)        | implemented; verified |
+| Section navigation (R2-4)                                   | `customer/menu-contents.tsx`, `menu-view.ts` (`navEntries`)                          | unit; e2e navigation, keyboard                                           | implemented; verified |
+| Home and Menu consistency (R2-5, G-420)                     | `customer/home-state.ts`, `app/[tenant]/page.tsx`                                    | `home-state.test.ts`; e2e G-420                                          | implemented; verified |
+| Field boundary and G-401                                    | unchanged strict contract; view allowlist                                            | unit; e2e raw HTML in both languages; DB fail-closed cases               | verified              |
+| Performance observation                                     | `apps/api/test/db/e2e-seed.ts` (large snapshot)                                      | `menu-render.measure.test.ts`; e2e large-menu test                       | measured (G-423)      |
+
+**Run 2 verification** (this session, final tree):
+
+| Gate                | Result                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                                                                                              |
+| `pnpm lint`         | pass (zero warnings)                                                                                                                                              |
+| `pnpm typecheck`    | pass                                                                                                                                                              |
+| `pnpm test`         | 788 passed (82 + 304 + 306 + 96; web 279 → 306)                                                                                                                   |
+| `pnpm test:db`      | 621 passed (was 611; +10 Run 2)                                                                                                                                   |
+| `pnpm arch`         | 0 violations                                                                                                                                                      |
+| `pnpm build`        | pass                                                                                                                                                              |
+| `pnpm test:e2e`     | 340 passed (was 304). Includes one recorded regression-test change: the D-037 property moved to a one-call page, and Home's two-call cost is pinned by a new test |
+| Mutation checks     | unit 23 of 24 caught (1 equivalent); page level 3 of 3                                                                                                            |
+| Manual              | keyboard walk and screenshots at 320, 390, 768 and 1280 px, in both languages (one navigation styling issue found and fixed)                                      |
+| Specification PDFs  | unchanged                                                                                                                                                         |
+
+- **Gaps:**
+  - **Closed:** G-420 (Home/Menu) and G-421 (contract fields).
+  - **Updated:** G-419 (Home is now also two calls), G-415.
+  - **New:** G-422 (branding fields), G-423 (large page weight), G-424 (search and filters
+    deferred).
+- **Open:** G-401 (no allergen or dietary display), G-402, G-404, G-406, G-411, G-415, G-418,
+  G-419, G-50 – G-57, PP-01 – PP-11 (PP-10 is not an independent review). G-414 (accepted
+  residual) and G-412 (accepted trade-off) are unchanged.
+- **Not production-ready.** Run 3 not started.

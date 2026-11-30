@@ -1938,3 +1938,53 @@ change.
 | F-R1-01 | Finding: the Phase 3 error page's "Try again" called the error boundary's `reset`, which re-renders the failed server payload without asking the server again. Fixed: it now uses the boundary's `retry` (refresh, then re-render). Tested in e2e; mutants caught          | fixed    |
 
 The specification PDFs are not modified.
+
+## D-051
+
+**Title:** Phase 5 Run 2 (Complete customer menu experience): authorization, D-050 disposition and
+implementation record.
+**Status:** authorization **approved** (owner), 2026-11-30. The Run 2 choices below are
+**proposed**, for the owner's review at the Run 2 boundary.
+**Authority:** the owner's "Master Execution Authorization — Phase 5 Run 2" message
+(2026-11-30) and the two documents it attached (the Run 2 master prompt and detailed
+specification). They supplement Documents 01 – 05 and never override them.
+
+**Authorized:** Run 2 only: menu navigation, complete item content, price semantics including
+option deltas, availability, the contract's non-allergen flags, informational modifier groups,
+the contract-supported multilingual experience with transparent missing-translation behaviour,
+supported branding, Home/Menu consistency (G-420), accessibility, responsive refinement and
+tests.
+
+**Not authorized:** Run 3, allergen or dietary display while G-401 is open, search, filters or
+other discovery features, ordering, payment and other excluded features, and any API, contract,
+schema, privilege, RLS, rate-limit, cache, compression or timeout change. Also not authorized:
+deployment, provisioning, merge, release and rollout.
+
+**Record:** [`architecture/phase-5-run-2-plan.md`](architecture/phase-5-run-2-plan.md).
+
+**D-050 disposition.** The Run 2 specification treats the D-050 choices as approved and
+recorded (§2). It authorizes these narrow amendments:
+
+| D-050   | Disposition                                                                                                                                                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1-C1   | **Superseded by Run 2 scope:** descriptions, flags and modifier groups are now rendered (R2-1). Alt text stays unrendered (no image; D-048.3)                                    |
+| R1-C2   | **Amended** by R2-2 and R2-3: the content language follows the visitor's language where the menu contains it; otherwise, and per record, the source language is shown and stated |
+| R1-C3   | **Kept:** draft texts are shown as published, without a label, translations included. Nothing claims they are verified                                                           |
+| R1-C4   | **Kept**, extended by the Home states (R2-5)                                                                                                                                     |
+| R1-C5   | **Kept**, extended to option deltas (R2-1)                                                                                                                                       |
+| R1-C6   | **Kept.** Home now also makes two calls (R2-5); G-419 stays open                                                                                                                 |
+| F-R1-01 | Fixed in Run 1; unchanged                                                                                                                                                        |
+
+**Run 2 choices (proposed):**
+
+| ID   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R2-1 | **Items** show name, short description (lead) and description (line breaks kept), the price as published, "unavailable", the flags as labels "Featured", "New" and "Seasonal" (no other claim), and modifier groups. A group shows its name, "Required" or "Optional" and the rule from `minSelect` and `maxSelect` ("Choose: 1", "Choose: 1–3", "Choose: up to 3"). Options show name, signed delta (none for 0) and "unavailable". Read-only: nothing is selectable |
+| R2-2 | **Language:** one anonymous, session-only choice (the existing cookie, D-040 O-10). The menu offers only the languages it contains. The content language is the visitor's language if the menu contains it, else the source language                                                                                                                                                                                                                                  |
+| R2-3 | **Missing translation:** a record without text in the content language is shown wholly from its source-language record, with its `lang`, never mixing fields between locales. The page states it (a notice, and "In English" or similar on such items). Nothing is translated or generated. This is the transparent source-language state of Run 2 spec §3.3; no contract fallback is defined, and G-415 stays open for media                                         |
+| R2-4 | **Navigation:** in-page links to positional anchors. Menus are shown only when there are several, plus categories, and subcategories from 1024 px. A sticky side column from 1024 px; a wrapped list on smaller screens. The current section is marked by `aria-current="location"`, without smooth scrolling. Shown only with at least two sections                                                                                                                  |
+| R2-5 | **Home (G-420):** published with items says the menu is available and links to it; not published keeps the Phase 3 intro; unknown (API failure, reply outside the contract, empty publication) shows a neutral sentence. Home renders no menu content                                                                                                                                                                                                                 |
+| R2-6 | **Branding:** the public contract carries the display name only, and the theme is the single platform preset (D-040 O-3). Nothing else is invented (G-422)                                                                                                                                                                                                                                                                                                            |
+| R2-7 | **Markup weight:** repeated menu elements use named component classes built from the same tokens (`globals.css`), to reduce the size of large menu pages (G-423)                                                                                                                                                                                                                                                                                                      |
+
+The specification PDFs are not modified.

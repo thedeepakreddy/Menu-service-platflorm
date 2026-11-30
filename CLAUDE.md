@@ -116,14 +116,16 @@ them, the documents in `docs/` win and this file should be corrected.
   tokens are random per run and never committed. The Playwright `seed` project
   (`tests/e2e/publish.setup.ts`) publishes the menu fixtures through the real owner API before
   the browser projects run. Test provisioning also creates `app_definer`.
-- **Customer menu (Phase 5 Run 1, D-050).** The Menu tab fetches `GET /public/tenants/:slug/menu`
-  only after the layout resolved the tenant, by the same canonical slug
-  (`apps/web/src/public/menu-client.ts`), and accepts only a reply that passes the strict
-  `publicMenuSchema`; anything else is the error state. `customer/menu-view.ts` is the web-side
-  allowlist of rendered fields (names, price, availability; source locale only). Do not render
-  descriptions, flags, options, images or any allergen or dietary information there without the
-  governing decision (Run 2; G-401). The error boundary's `retry`, not `reset`, re-asks the
-  server (F-R1-01).
+- **Customer menu (Phase 5 Runs 1 – 2, D-050, D-051).** The Menu tab (and Home, for its menu
+  state) fetches `GET /public/tenants/:slug/menu` only after the layout resolved the tenant, by
+  the same canonical slug (`apps/web/src/public/menu-client.ts`), and accepts only a reply that
+  passes the strict `publicMenuSchema`; anything else is the error state (Home: a neutral
+  sentence). `customer/menu-view.ts` is the web-side allowlist of rendered fields: names,
+  descriptions, price, availability, the three flags, modifier groups and options. Never alt
+  text, images, or any allergen or dietary information (G-401). Each record is shown from ONE
+  text record (the visitor's language if the menu has it, else the source language, stated on
+  the page); never mix fields across locales and never translate or generate text. Items stay
+  non-interactive. The error boundary's `retry`, not `reset`, re-asks the server (F-R1-01).
 
 ## Commands (run from the repository root)
 
