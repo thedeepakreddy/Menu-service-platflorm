@@ -119,47 +119,29 @@ const measured: Record<string, unknown> = {};
 
 /**
  * The G-414 audit query (operational detection, run by an administrator, for the tenants in
- * `$1`): every publication whose provenance rows differ from the allergen facts its snapshot carries, or whose rows do not
- * resolve to the snapshot location with the same state.
+ * `$1`): every publication whose number of provenance rows differs from the number of allergen
+ * facts its snapshot carries, which includes a publication inserted without provenance. One
+ * JSON-path pass per publication and grouped counts, so it stays fast at full size. Row-level
+ * correctness (location, state, history link) is enforced by the derivation and the link
+ * trigger and is tested elsewhere.
  */
 const AUDIT = `
   WITH facts AS (
-    SELECT p.tenant_id, p.id AS publication_id, mi - 1 AS menu_index, ci - 1 AS category_index,
-           NULL::int AS subcategory_index, ii - 1 AS item_index, f ->> 'allergen' AS allergen,
-           f ->> 'state' AS state
-    FROM app.menu_publications p,
-         jsonb_array_elements(convert_from(p.snapshot, 'UTF8')::jsonb -> 'menus') WITH ORDINALITY m(m, mi),
-         jsonb_array_elements(m -> 'categories') WITH ORDINALITY c(c, ci),
-         jsonb_array_elements(c -> 'items') WITH ORDINALITY i(i, ii),
-         jsonb_array_elements(i -> 'allergens') f
-    WHERE p.tenant_id = ANY ($1::uuid[])
-    UNION ALL
-    SELECT p.tenant_id, p.id, mi - 1, ci - 1, si - 1, ii - 1, f ->> 'allergen', f ->> 'state'
-    FROM app.menu_publications p,
-         jsonb_array_elements(convert_from(p.snapshot, 'UTF8')::jsonb -> 'menus') WITH ORDINALITY m(m, mi),
-         jsonb_array_elements(m -> 'categories') WITH ORDINALITY c(c, ci),
-         jsonb_array_elements(c -> 'subcategories') WITH ORDINALITY s(s, si),
-         jsonb_array_elements(s -> 'items') WITH ORDINALITY i(i, ii),
-         jsonb_array_elements(i -> 'allergens') f
-    WHERE p.tenant_id = ANY ($1::uuid[])
+    SELECT p.tenant_id, p.id AS publication_id,
+           (SELECT count(*) FROM jsonb_path_query(convert_from(p.snapshot, 'UTF8')::jsonb,
+              'strict $.menus[*].categories[*].items[*].allergens[*]'))
+         + (SELECT count(*) FROM jsonb_path_query(convert_from(p.snapshot, 'UTF8')::jsonb,
+              'strict $.menus[*].categories[*].subcategories[*].items[*].allergens[*]')) AS facts
+    FROM app.menu_publications p WHERE p.tenant_id = ANY ($1::uuid[])
+  ), rows AS (
+    SELECT tenant_id, publication_id, count(*) AS provenance
+    FROM app.menu_publication_allergen_provenance
+    WHERE tenant_id = ANY ($1::uuid[]) GROUP BY tenant_id, publication_id
   )
-  SELECT f.publication_id, f.allergen, v.publication_id IS NULL AS missing
-  FROM facts f
-  LEFT JOIN app.menu_publication_allergen_provenance v
-    ON v.tenant_id = f.tenant_id AND v.publication_id = f.publication_id
-   AND v.menu_index = f.menu_index AND v.category_index = f.category_index
-   AND v.subcategory_index IS NOT DISTINCT FROM f.subcategory_index
-   AND v.item_index = f.item_index AND v.allergen = f.allergen AND v.state = f.state
-  WHERE v.publication_id IS NULL
-  UNION ALL
-  SELECT v.publication_id, v.allergen, false
-  FROM app.menu_publication_allergen_provenance v
-  WHERE v.tenant_id = ANY ($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM facts f
-                    WHERE f.tenant_id = v.tenant_id AND f.publication_id = v.publication_id
-                      AND f.menu_index = v.menu_index AND f.category_index = v.category_index
-                      AND f.subcategory_index IS NOT DISTINCT FROM v.subcategory_index
-                      AND f.item_index = v.item_index AND f.allergen = v.allergen
-                      AND f.state = v.state)`;
+  SELECT f.publication_id, f.facts::int AS facts, coalesce(r.provenance, 0)::int AS provenance
+  FROM facts f LEFT JOIN rows r
+    ON r.tenant_id = f.tenant_id AND r.publication_id = f.publication_id
+  WHERE f.facts <> coalesce(r.provenance, 0)`;
 
 beforeAll(() => {
   // The production pool settings: statement timeout 10 s (database.ts default).
@@ -454,11 +436,11 @@ describe('G-414: audit query and the documented residual', () => {
                 convert_to($2, 'UTF8'), octet_length(convert_to($2, 'UTF8')), 1, $3`,
         [t.tenantId, body, t.accountId],
       );
-      const found = await client.query<{ allergen: string; missing: boolean }>(AUDIT, [
+      const found = await client.query<{ facts: number; provenance: number }>(AUDIT, [
         [t.tenantId],
       ]);
       expect(found.rows).toEqual([
-        { publication_id: expect.any(String) as unknown, allergen: 'milk', missing: true },
+        { publication_id: expect.any(String) as unknown, facts: 1, provenance: 0 },
       ]);
       await client.query('ROLLBACK');
     } finally {
