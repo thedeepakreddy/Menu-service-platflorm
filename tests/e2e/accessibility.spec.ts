@@ -11,6 +11,10 @@ const PAGES = [
   ['platform root', '/'],
   ['tenant home', '/e2e-cafe'],
   ['menu', '/e2e-cafe/menu'],
+  // Phase 5 Run 1: published menus and the empty-publication state.
+  ['published menu', '/e2e-menu/menu'],
+  ['hungarian-source menu', '/e2e-menu-hu/menu'],
+  ['empty publication', '/e2e-sparse/menu'],
   ['offers', '/e2e-cafe/offers'],
   ['info', '/e2e-cafe/info'],
   ['long name', '/e2e-long'],

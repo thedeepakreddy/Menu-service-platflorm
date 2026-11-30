@@ -2,12 +2,15 @@
 // (or appends it to $GITHUB_ENV as E2E_API_DATABASE_URL). Usage:
 //   TEST_DATABASE_ADMIN_URL=... node apps/api/test/db/provision-cli.ts platform_e2e
 // With E2E_SEED_OWNER_ISSUER and E2E_SEED_OWNER_SUBJECT set, it also seeds one owner account and
-// the tenant `e2e-cafe` for the browser login test, plus the public-entry fixtures (Phase 3).
+// the tenant `e2e-cafe` for the browser login test, plus the public-entry fixtures (Phase 3) and
+// the public menu fixtures (Phase 5 Run 1, e2e-seed.ts). It then also prints (or appends)
+// E2E_SEED_OWNER_SESSIONS: per-run random owner session tokens for the e2e seed project.
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import pg from 'pg';
 
+import { seedPublicMenuFixtures } from './e2e-seed.ts';
 import { provisionDatabase } from './provision.ts';
 
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL ?? '';
@@ -17,6 +20,7 @@ const db = await provisionDatabase(adminUrl, name, migrationsDir);
 // Optional e2e seed (synthetic): one owner account for the browser login test and its tenant.
 const seedIssuer = process.env.E2E_SEED_OWNER_ISSUER;
 const seedSubject = process.env.E2E_SEED_OWNER_SUBJECT;
+let lines = `E2E_API_DATABASE_URL=${db.runtimeUrl}\n`;
 if (seedIssuer !== undefined && seedSubject !== undefined) {
   const admin = new pg.Client({ connectionString: db.adminUrl });
   await admin.connect();
@@ -45,9 +49,10 @@ if (seedIssuer !== undefined && seedSubject !== undefined) {
   } finally {
     await admin.end();
   }
-  process.stderr.write('seeded the e2e owner account and tenant\n');
+  const sessions = await seedPublicMenuFixtures(db.adminUrl);
+  lines += `E2E_SEED_OWNER_SESSIONS=${JSON.stringify(sessions)}\n`;
+  process.stderr.write('seeded the e2e owner account, tenants and menu fixtures\n');
 }
-const line = `E2E_API_DATABASE_URL=${db.runtimeUrl}\n`;
-if (process.env.GITHUB_ENV !== undefined) appendFileSync(process.env.GITHUB_ENV, line);
-else process.stdout.write(line);
+if (process.env.GITHUB_ENV !== undefined) appendFileSync(process.env.GITHUB_ENV, lines);
+else process.stdout.write(lines);
 process.stderr.write(`provisioned and migrated ${db.database}\n`);

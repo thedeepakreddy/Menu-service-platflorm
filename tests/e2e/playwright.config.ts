@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { defineConfig, devices } from '@playwright/test';
 
-const API_PORT = '4100';
+import { API_PORT, E2E_BFF_CREDENTIAL } from './e2e-env.js';
+
 const WEB_PORT = '3100';
 const OIDC_PORT = '39443';
 // `localhost`: Chromium stores Secure (`__Host-`) cookies over http only for localhost.
@@ -12,9 +13,7 @@ const WEB_ORIGIN = `http://localhost:${WEB_PORT}`;
 const E2E_OIDC_ISSUER = `https://127.0.0.1:${OIDC_PORT}`;
 /** The test provider's throwaway certificate, trusted by the API and web via NODE_EXTRA_CA_CERTS. */
 const OIDC_CERT = join(tmpdir(), 'platform-e2e-oidc-cert.pem');
-// Synthetic, test-only values (never secrets): the BFF credential shared by web and API, and the
-// login-transaction key (32 bytes, base64url).
-const E2E_BFF_CREDENTIAL = 'synthetic-e2e-bff-credential-not-a-secret-0001';
+// Synthetic, test-only value (never a secret): the login-transaction key (32 bytes, base64url).
 const E2E_SESSION_SECRET = Buffer.alloc(32, 7).toString('base64url');
 // The main process removes a stale certificate so the servers wait for the fresh one.
 if (process.env.TEST_WORKER_INDEX === undefined && existsSync(OIDC_CERT)) unlinkSync(OIDC_CERT);
@@ -41,10 +40,21 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'chromium-mobile', use: { ...devices['Pixel 7'] } },
+    // Phase 5 Run 1: publishes the menu fixtures through the real owner API once, before any
+    // browser project runs (publish.setup.ts).
+    { name: 'seed', testMatch: /publish\.setup\.ts$/ },
+    {
+      name: 'chromium-desktop',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['seed'],
+    },
+    { name: 'chromium-mobile', use: { ...devices['Pixel 7'] }, dependencies: ['seed'] },
     // Tablet width (Doc 03 §16; P3-12), rendered by Chromium like the other projects.
-    { name: 'chromium-tablet', use: { ...devices['iPad (gen 7)'], browserName: 'chromium' } },
+    {
+      name: 'chromium-tablet',
+      use: { ...devices['iPad (gen 7)'], browserName: 'chromium' },
+      dependencies: ['seed'],
+    },
   ],
   webServer: [
     {
