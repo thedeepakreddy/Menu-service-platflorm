@@ -15,6 +15,8 @@ const PAGES = [
   ['published menu', '/e2e-menu/menu'],
   ['hungarian-source menu', '/e2e-menu-hu/menu'],
   ['empty publication', '/e2e-sparse/menu'],
+  // Phase 5 Run 2: Home of a published venue (G-420) and its menu's error-free states.
+  ['published home', '/e2e-menu'],
   ['offers', '/e2e-cafe/offers'],
   ['info', '/e2e-cafe/info'],
   ['long name', '/e2e-long'],

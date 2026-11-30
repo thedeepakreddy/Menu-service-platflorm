@@ -1,29 +1,36 @@
-// Phase 5 Run 1 — the published menu on the customer Menu tab (Doc 03 §3, §7, §16, §20; D-048,
-// D-049; G-401). The menus were published through the real owner API by publish.setup.ts.
-import type { Page } from '@playwright/test';
+// Phase 5 Runs 1 and 2 — the published menu on the customer Menu tab (Doc 03 §3, §7, §8, §15,
+// §16, §20; D-048 – D-051; G-401). The menus were published through the real owner API by
+// publish.setup.ts.
+import { appendFileSync } from 'node:fs';
+
+import type { Browser, Page } from '@playwright/test';
 
 import { expect, test, visitorHeaders } from './fixtures.js';
 import { LONG_ITEM_NAME } from './menu-fixture-data.js';
 
 const MENU = '/e2e-menu/menu';
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+const rowsOf = async (page: Page) =>
+  (await page.locator('main section > ul > li').allInnerTexts()).map((t) =>
+    plain(t).replace(/\s+/g, ' ').trim(),
+  );
 
-/** Text that the fixture publishes but that must never reach a customer page in Run 1. */
+/** Text that the fixture publishes but that must never reach a customer page. */
 const NEVER_SHOWN = [
-  'SHORT-DESCRIPTION-MARKER', // Run 2: descriptions
-  'LONG-DESCRIPTION-MARKER',
-  'ALT-TEXT-MARKER', // Run 2 / media
-  'OPTION-GROUP-MARKER', // Run 2: modifier groups
-  'OPTION-MARKER',
+  'ALT-TEXT-MARKER', // alt text is not rendered (no image; D-048.3)
   'media:e2e-soup-photo', // D-048.3
-  'Paradicsomleves', // a translation: Run 1 shows the source locale only
   'Gulyásleves', // another tenant
 ];
 /** Allergen and dietary wording (G-401), case-insensitive, anywhere in the delivered page. */
 const G401 = /allerg|\bmilk\b|celery|gluten|vegan|vegetarian|confirmed_absent|may_contain|dietary/i;
 
+const huVisitor = (browser: Browser, label: string) =>
+  browser.newContext({ locale: 'hu-HU', extraHTTPHeaders: visitorHeaders(label) });
+
 test.describe('published menu', () => {
-  test('renders the published structure, prices and availability in order', async ({ page }) => {
+  test('renders the published structure, content, prices, flags and options in order', async ({
+    page,
+  }) => {
     const res = await page.goto(MENU);
     expect(res?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Menu');
@@ -43,39 +50,24 @@ test.describe('published menu', () => {
       'Pasta',
       'Seasonal specials',
     ]);
-    const rows = (await main.getByRole('listitem').allInnerTexts()).map((t) =>
-      plain(t).replace(/\s+/g, ' ').trim(),
-    );
-    expect(rows).toEqual([
-      'Tomato soup €6.50',
+    expect(await rowsOf(page)).toEqual([
+      'Tomato soup €6.50 Featured New Slow-cooked with basil Served with toasted bread. ' +
+        'A smaller bowl is available. Size · Required · Choose: 1 Small \u2212€0.50 Regular ' +
+        'Large · unavailable +€1.50',
       'Bread basket Price on request',
-      'Spaghetti al pomodoro from €12.00',
+      'Spaghetti al pomodoro from €12.00 Seasonal Fresh tomatoes and olive oil ' +
+        'Extras · Optional · Choose: up to 2 Parmesan +€1.00 Chili oil',
       'Lasagne €14.50 Currently unavailable',
       `${LONG_ITEM_NAME} €9.90`,
       'Espresso €2.50',
     ]);
+    // The description keeps its line break.
+    await expect(main.getByText('Served with toasted bread.')).toHaveCSS('white-space', 'pre-line');
     await expect(main.getByText('Nothing is listed in this section yet.')).toHaveCount(1);
-    // Every section is a region named by its heading.
     await expect(main.getByRole('region', { name: 'Pasta' })).toBeVisible();
-    // Tenant text is marked with the published source locale.
     await expect(main.getByRole('heading', { name: 'Lunch' })).toHaveAttribute('lang', 'en');
-  });
-
-  test('a Hungarian visitor gets Hungarian interface text around the published source text', async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      locale: 'hu-HU',
-      extraHTTPHeaders: visitorHeaders('hu'),
-    });
-    const page = await context.newPage();
-    await page.goto(MENU);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étlap');
-    await expect(page.getByRole('heading', { level: 2, name: 'Lunch' })).toBeVisible();
-    await expect(page.getByText('Jelenleg nem elérhető')).toBeVisible();
-    await expect(page.getByText('Az árról érdeklődjön')).toBeVisible();
-    expect(await page.content()).not.toContain('Paradicsomleves');
-    await context.close();
+    // An English visitor sees no translation notice and no language marks.
+    await expect(main.getByText('In English')).toHaveCount(0);
   });
 
   test('a Hungarian-source forint venue shows its own content and currency', async ({ page }) => {
@@ -84,15 +76,173 @@ test.describe('published menu', () => {
       'lang',
       'hu',
     );
-    const row = plain(await page.getByRole('main').getByRole('listitem').innerText());
-    expect(row).toMatch(/Gulyásleves\s+HUF 2,490/);
+    expect((await rowsOf(page))[0]).toMatch(/Gulyásleves\s+HUF 2,490/);
+    // One language only: no menu language choice; an English visitor is told plainly.
+    await expect(page.getByRole('form', { name: 'Change menu language' })).toHaveCount(0);
+    await expect(
+      page.getByText('This menu isn’t available in English. It is shown in its original language.'),
+    ).toBeVisible();
+  });
+});
+
+test.describe('languages (D-051)', () => {
+  test('a Hungarian visitor gets the Hungarian text where it exists, the rest marked as English', async ({
+    browser,
+  }) => {
+    const context = await huVisitor(browser, 'hu');
+    const page = await context.newPage();
+    await page.goto(MENU);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étlap');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 2, name: 'Ebéd' })).toHaveAttribute(
+      'lang',
+      'hu',
+    );
+    await expect(main.getByRole('heading', { level: 3, name: 'Előételek' })).toHaveAttribute(
+      'lang',
+      'hu',
+    );
+    // Untranslated records stay English, marked by lang and stated on the page.
+    await expect(main.getByRole('heading', { level: 3, name: 'Mains' })).toHaveAttribute(
+      'lang',
+      'en',
+    );
+    await expect(
+      main.getByText('Az étlap egyes részei nincsenek lefordítva magyarra.', { exact: false }),
+    ).toBeVisible();
+    const rows = await rowsOf(page);
+    expect(rows[0]).toBe(
+      // The translated record only: its own short description, and no borrowed English one.
+      'Paradicsomleves 6,50 EUR Kiemelt Új Bazsalikommal, lassan főzve Méret · Kötelező · ' +
+        'Válasszon: 1 Kicsi \u22120,50 EUR Regular Nagy · nem elérhető +1,50 EUR',
+    );
+    expect(rows[1]).toBe('Bread basket Az árról érdeklődjön Angolul');
+    await expect(main.getByText('Paradicsomleves')).toHaveAttribute('lang', 'hu');
+    await expect(main.getByText('Regular')).toHaveAttribute('lang', 'en');
+    expect(await page.content()).not.toContain('Served with toasted bread');
+    await context.close();
+  });
+
+  test('the menu language choice lists only the menu’s languages and switches both ways', async ({
+    page,
+  }) => {
+    await page.goto(MENU);
+    const choice = page.getByRole('form', { name: 'Change menu language' });
+    await expect(choice.getByRole('button')).toHaveText(['English', 'Magyar']);
+    await expect(choice.getByRole('button', { name: 'English' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await choice.getByRole('button', { name: 'Magyar' }).click();
+    await expect(page).toHaveURL(/\/e2e-menu\/menu$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Ebéd' })).toBeVisible();
+    await expect(
+      page.getByRole('form', { name: 'Az étlap nyelvének módosítása' }).getByRole('button', {
+        name: 'Magyar',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    // The same anonymous, session-only choice applies to the whole venue, and to other venues.
+    await page.goto('/e2e-menu-hu/menu');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étlap');
+    expect(await page.getByRole('main').innerText()).not.toMatch(/Tomato|Paradicsomleves|Lunch/);
+    await page.goto(MENU);
+    await page
+      .getByRole('form', { name: 'Az étlap nyelvének módosítása' })
+      .getByRole('button', { name: 'English' })
+      .click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Lunch' })).toBeVisible();
+  });
+
+  test('an unsupported language request is ignored, never echoed or used', async ({ browser }) => {
+    const context = await browser.newContext({
+      locale: 'de-DE',
+      extraHTTPHeaders: { ...visitorHeaders('de'), 'accept-language': 'de-DE,fr;q=0.8' },
+    });
+    const page = await context.newPage();
+    await page.goto(`${MENU}?lang=de&locale=hu`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Menu');
+    await expect(page.getByRole('heading', { level: 2, name: 'Lunch' })).toBeVisible();
+    expect(await page.content()).not.toMatch(/lang="de"|lang="fr"/);
+    await context.close();
+  });
+});
+
+test.describe('section navigation', () => {
+  test('lists the sections in order and jumps to them by keyboard, marking the current one', async ({
+    page,
+  }) => {
+    await page.goto(MENU);
+    const nav = page.getByRole('navigation', { name: 'Menu sections' });
+    await expect(nav).toBeVisible();
+    const links = nav.getByRole('link');
+    const names = await links.allTextContents();
+    // Subcategories are listed from 1024 px (the side column).
+    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+    expect(names).toEqual([
+      'Lunch',
+      'Starters',
+      'Mains',
+      ...(wide ? ['Pasta', 'Seasonal specials'] : []),
+      'Desserts',
+      'Drinks',
+      'Coffee',
+    ]);
+    const coffee = nav.getByRole('link', { name: 'Coffee' });
+    await coffee.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#menu-2-category-1$/);
+    await expect(page.getByRole('heading', { level: 3, name: 'Coffee' })).toBeInViewport();
+    await expect(coffee).toHaveAttribute('aria-current', 'location');
+  });
+
+  test('a single-section menu has no section navigation', async ({ page }) => {
+    await page.goto('/e2e-menu-hu/menu');
+    await expect(page.getByRole('navigation', { name: 'Menu sections' })).toHaveCount(0);
+  });
+});
+
+test.describe('Home and Menu agree (G-420)', () => {
+  test('a published venue’s Home says so and links straight to the menu', async ({ page }) => {
+    await page.goto('/e2e-menu');
+    await expect(page.getByText('The menu is published here.', { exact: false })).toBeVisible();
+    await expect(page.getByText('will appear here as soon as', { exact: false })).toHaveCount(0);
+    await page.getByRole('main').getByRole('link', { name: 'View the menu' }).click();
+    await expect(page).toHaveURL('/e2e-menu/menu');
+    await expect(page.getByRole('heading', { level: 2, name: 'Lunch' })).toBeVisible();
+  });
+
+  test('an unpublished venue’s Home keeps the honest "will appear" intro, with no menu link', async ({
+    page,
+  }) => {
+    await page.goto('/e2e-cafe');
+    await expect(
+      page.getByText('The menu, offers and venue details will appear here', { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View the menu' })).toHaveCount(0);
+  });
+
+  test('when the menu cannot be confirmed, Home claims neither, and still works', async ({
+    page,
+  }) => {
+    for (const slug of ['e2e-corrupt', 'e2e-sparse']) {
+      expect((await page.goto(`/${slug}`))?.status()).toBe(200);
+      await expect(page.getByText('Explore the venue’s pages below.')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'View the menu' })).toHaveCount(0);
+    }
   });
 });
 
 test.describe('public field boundary (D-048, G-401)', () => {
-  for (const path of [MENU, '/e2e-menu', '/e2e-menu-hu/menu']) {
-    test(`${path}: the delivered HTML carries no forbidden field or value`, async ({ request }) => {
-      const res = await request.get(path);
+  for (const [path, locale] of [
+    [MENU, 'en'],
+    [MENU, 'hu'],
+    ['/e2e-menu', 'en'],
+    ['/e2e-menu-hu/menu', 'en'],
+  ] as const) {
+    test(`${path} (${locale}): the delivered HTML carries no forbidden field or value`, async ({
+      request,
+    }) => {
+      const res = await request.get(path, { headers: { 'accept-language': locale } });
       expect(res.status()).toBe(200);
       // The raw response includes the serialized React payload, not only the visible text.
       const raw = await res.text();
@@ -102,7 +252,10 @@ test.describe('public field boundary (D-048, G-401)', () => {
         expect(raw, marker).not.toContain(marker);
       }
       expect(raw).not.toMatch(G401);
-      expect(raw).not.toMatch(/"(sequence|fingerprint|mediaRef|tenantId|accountId|actor\w*)"/);
+      expect(raw).not.toMatch(
+        /"(sequence|fingerprint|mediaRef|altText|tenantId|accountId|actor\w*|state)"/,
+      );
+      expect(raw).not.toMatch(/\bdraft\b|\breviewed\b/);
       expect(raw).not.toMatch(
         /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/,
       );
@@ -119,11 +272,15 @@ test.describe('public field boundary (D-048, G-401)', () => {
     }
   });
 
-  test('nothing on the page offers ordering, selection or filtering', async ({ page }) => {
+  test('items offer nothing to order, select or filter; no image is shown', async ({ page }) => {
     await page.goto(MENU);
-    const main = page.getByRole('main');
-    await expect(main.locator('button, input, select, textarea, form, img')).toHaveCount(0);
-    await expect(main.getByRole('link')).toHaveCount(0);
+    const content = page.locator('main section[aria-labelledby]');
+    await expect(content.locator('button, input, select, textarea, form, a, img')).toHaveCount(0);
+    await expect(page.getByRole('main').locator('img')).toHaveCount(0);
+    // The only controls in the page body: the section links and the language choice.
+    const forms = page.getByRole('main').locator('form');
+    await expect(forms).toHaveCount(1);
+    await expect(forms).toHaveAttribute('action', '/platform/locale');
   });
 });
 
@@ -318,12 +475,12 @@ test.describe('responsive layout', () => {
 });
 
 test.describe('keyboard', () => {
-  test('tab order on the menu page: skip link, venue, navigation, language; focus always visible', async ({
+  test('tab order on the menu page: skip link, venue, tabs, menu language, sections, language; focus always visible', async ({
     page,
   }) => {
     await page.goto(MENU);
     const stops: string[] = [];
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       await page.keyboard.press('Tab');
       const stop = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
@@ -337,8 +494,17 @@ test.describe('keyboard', () => {
       if (stop === null) break;
       expect(stop.outline, `focus indicator on "${stop.name}"`).toBe(true);
       stops.push(stop.name);
+      if (
+        stops.length > 2 &&
+        stops.at(-1) === 'Magyar' &&
+        stops.at(-2) === 'English' &&
+        stops.length > 10
+      )
+        break;
     }
-    // The menu itself is read-only text: no focus stop inside it (nothing to operate).
+    // Subcategory links are listed from 1024 px (the side column); phones and tablets list
+    // menus and categories only. Items themselves are never focus stops (nothing to operate).
+    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
     expect(stops).toEqual([
       'Skip to content',
       'E2E Trattoria',
@@ -346,6 +512,15 @@ test.describe('keyboard', () => {
       'Menu',
       'Offers',
       'Info',
+      'English',
+      'Magyar',
+      'Lunch',
+      'Starters',
+      'Mains',
+      ...(wide ? ['Pasta', 'Seasonal specials'] : []),
+      'Desserts',
+      'Drinks',
+      'Coffee',
       'English',
       'Magyar',
     ]);
@@ -356,9 +531,67 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#main$/);
-    // The next Tab continues after the skipped header: the first stop past the content.
+    // The next Tab continues after the skipped header: the menu's own first control, its
+    // language choice (inside the main content).
     await page.keyboard.press('Tab');
-    // The menu has no focus stop of its own (read-only), so it is the language choice.
-    expect(await page.evaluate(() => document.activeElement?.textContent.trim())).toBe('English');
+    expect(
+      await page.evaluate(() => ({
+        text: document.activeElement?.textContent.trim(),
+        inMain: document.querySelector('main')?.contains(document.activeElement) ?? false,
+      })),
+    ).toEqual({ text: 'English', inMain: true });
+  });
+});
+
+test.describe('large menu (performance observation, Run 2 §7)', () => {
+  // e2e-large: 4 menus × 10 categories × 50 items (2,000), each with three options; stored by the
+  // seed as a valid snapshot (apps/api/test/db/e2e-seed.ts). Functional checks always run;
+  // timings are written only when MENU_PAGE_MEASUREMENTS_FILE is set (local, never asserted).
+  test('renders every item, without layout shift or horizontal overflow', async ({ browser }) => {
+    const context = await browser.newContext({
+      locale: 'hu-HU',
+      extraHTTPHeaders: visitorHeaders('large'),
+    });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const w = window as unknown as { __cls: number };
+      w.__cls = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        })[]) {
+          if (!e.hadRecentInput) w.__cls += e.value;
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    const res = await page.goto('/e2e-large/menu', { waitUntil: 'load' });
+    expect(res?.status()).toBe(200);
+    const bytes = (await res?.body())?.length ?? 0;
+    await expect(page.locator('main li.menu-item')).toHaveCount(2_000);
+    await expect(page.locator('main li.menu-option')).toHaveCount(6_000);
+    await expect(
+      page.getByRole('navigation', { name: 'Az étlap részei' }).getByRole('link'),
+    ).toHaveCount(44);
+    const metrics = await page.evaluate(() => {
+      const n = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+      return {
+        ttfbMs: Math.round(n.responseStart),
+        domContentLoadedMs: Math.round(n.domContentLoadedEventEnd),
+        nodes: document.getElementsByTagName('*').length,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        cls: (window as unknown as { __cls: number }).__cls,
+      };
+    });
+    expect(metrics.overflow).toBeLessThanOrEqual(0);
+    expect(metrics.cls).toBeLessThan(0.1);
+    const file = process.env.MENU_PAGE_MEASUREMENTS_FILE;
+    if (file !== undefined && file !== '') {
+      appendFileSync(
+        file,
+        `${JSON.stringify({ project: test.info().project.name, bytes, ...metrics })}\n`,
+      );
+    }
+    await context.close();
   });
 });

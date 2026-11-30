@@ -66,7 +66,12 @@ class Owner {
 
 const fixed = (amountMinor: number) => ({ presentation: 'fixed', amountMinor });
 
-/** e2e-menu: every Run 1 rendering case, plus Run 2 and G-401 data that must NOT be shown. */
+/**
+ * e2e-menu: every rendering case of Runs 1 and 2 (structure, every price form, unavailable item
+ * and option, flags, descriptions, modifier groups with signed deltas, a partial Hungarian
+ * translation), plus data that must NOT be shown: alt text and a media reference (D-048.3) and
+ * confirmed allergen facts (G-401).
+ */
 async function trattoria(o: Owner) {
   await o.call('PUT', 'menu/settings', { currency: 'EUR', sourceLocale: 'en' });
   const lunch = await o.menu(en('Lunch'));
@@ -74,8 +79,8 @@ async function trattoria(o: Owner) {
   const soup = await o.item(starters.id, {
     text: {
       ...en('Tomato soup'),
-      shortDescription: 'SHORT-DESCRIPTION-MARKER',
-      description: 'LONG-DESCRIPTION-MARKER',
+      shortDescription: 'Slow-cooked with basil',
+      description: 'Served with toasted bread.\nA smaller bowl is available.',
       altText: 'ALT-TEXT-MARKER',
     },
     price: fixed(650),
@@ -83,7 +88,7 @@ async function trattoria(o: Owner) {
     mediaRef: 'media:e2e-soup-photo',
     flags: { featured: true, new: true, seasonal: false },
   });
-  // Confirmed allergen facts (G-401: never public) and a modifier group (Run 2).
+  // Confirmed allergen facts: stored and published, never public (G-401).
   await o.call('PUT', `items/${soup.id}/allergens/milk`, {
     state: 'contains',
     expectedVersion: null,
@@ -92,13 +97,21 @@ async function trattoria(o: Owner) {
     state: 'confirmed_absent',
     expectedVersion: null,
   });
-  await o.call('POST', `items/${soup.id}/modifier-groups`, {
-    text: en('OPTION-GROUP-MARKER'),
-    required: false,
-    minSelect: 0,
-    maxSelect: 1,
-    options: [{ text: en('OPTION-MARKER'), priceDeltaMinor: 150, availability: 'available' }],
-  });
+  const size = await o.call<{ id: string; options: string[] }>(
+    'POST',
+    `items/${soup.id}/modifier-groups`,
+    {
+      text: en('Size'),
+      required: true,
+      minSelect: 1,
+      maxSelect: 1,
+      options: [
+        { text: en('Small'), priceDeltaMinor: -50, availability: 'available' },
+        { text: en('Regular'), priceDeltaMinor: 0, availability: 'available' },
+        { text: en('Large'), priceDeltaMinor: 150, availability: 'unavailable' },
+      ],
+    },
+  );
   await o.item(starters.id, {
     text: en('Bread basket'),
     price: { presentation: 'price_on_request' },
@@ -106,10 +119,21 @@ async function trattoria(o: Owner) {
   });
   const mains = await o.category(lunch.id, en('Mains'));
   const pasta = await o.category(lunch.id, en('Pasta'), mains.id);
-  await o.item(pasta.id, {
-    text: en('Spaghetti al pomodoro'),
+  const spaghetti = await o.item(pasta.id, {
+    text: { ...en('Spaghetti al pomodoro'), shortDescription: 'Fresh tomatoes and olive oil' },
     price: { presentation: 'from', amountMinor: 1200 },
     availability: 'available',
+    flags: { featured: false, new: false, seasonal: true },
+  });
+  await o.call('POST', `items/${spaghetti.id}/modifier-groups`, {
+    text: en('Extras'),
+    required: false,
+    minSelect: 0,
+    maxSelect: 2,
+    options: [
+      { text: en('Parmesan'), priceDeltaMinor: 100, availability: 'available' },
+      { text: en('Chili oil'), priceDeltaMinor: 0, availability: 'available' },
+    ],
   });
   await o.item(pasta.id, { text: en('Lasagne'), price: fixed(1450), availability: 'unavailable' });
   await o.category(lunch.id, en('Seasonal specials'), mains.id); // empty on purpose
@@ -122,21 +146,60 @@ async function trattoria(o: Owner) {
   const drinks = await o.menu(en('Drinks'));
   const coffee = await o.category(drinks.id, en('Coffee'));
   await o.item(coffee.id, { text: en('Espresso'), price: fixed(250), availability: 'available' });
-  // A Hungarian draft translation: Run 1 shows the source locale only.
-  await o.call('PUT', `items/${soup.id}/texts/hu`, {
-    expectedVersion: await itemVersion(o, lunch.id, soup.id),
-    text: { ...hu('Paradicsomleves', 'draft'), altText: 'ALT-TEXT-MARKER-HU' },
+  // A partial Hungarian translation (the owner's own text, some of it draft). Everything else
+  // stays untranslated: Run 2 shows it in English and says so (D-051).
+  const v = (id: string) => versionOf(o, lunch.id, id);
+  await o.call('PUT', `menus/${lunch.id}/texts/hu`, {
+    expectedVersion: await versionOf(o, null, lunch.id),
+    text: hu('Ebéd'),
   });
+  await o.call('PUT', `categories/${starters.id}/texts/hu`, {
+    expectedVersion: await v(starters.id),
+    text: hu('Előételek'),
+  });
+  await o.call('PUT', `items/${soup.id}/texts/hu`, {
+    expectedVersion: await v(soup.id),
+    text: {
+      ...hu('Paradicsomleves', 'draft'),
+      shortDescription: 'Bazsalikommal, lassan főzve',
+      altText: 'ALT-TEXT-MARKER-HU',
+    },
+  });
+  await o.call('PUT', `modifier-groups/${size.id}/texts/hu`, {
+    expectedVersion: await v(size.id),
+    text: hu('Méret'),
+  });
+  for (const [option, name] of [
+    [size.options[0], 'Kicsi'],
+    [size.options[2], 'Nagy'],
+  ] as const) {
+    await o.call('PUT', `modifier-options/${option ?? ''}/texts/hu`, {
+      expectedVersion: await v(option ?? ''),
+      text: hu(name),
+    });
+  }
   await o.publish();
 }
 
-/** The current version of an item, read from the owner menu tree (menu-owner-api.md §5). */
-async function itemVersion(o: Owner, menuId: string, itemId: string): Promise<number> {
-  type Tree = { categories: { items: { id: string; version: number }[] }[] };
-  const tree = await o.call<Tree>('GET', `menus/${menuId}`);
-  const found = tree.categories.flatMap((c) => c.items).find((i) => i.id === itemId);
-  if (found === undefined) throw new Error(`item ${itemId} not found`);
-  return found.version;
+/**
+ * The current version of any record, read from the owner API (menu-owner-api.md §5): the menu
+ * list when `menuId` is null, otherwise that menu's tree.
+ */
+async function versionOf(o: Owner, menuId: string | null, id: string): Promise<number> {
+  const root: unknown = await o.call('GET', menuId === null ? 'menus' : `menus/${menuId}`);
+  const stack: unknown[] = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (Array.isArray(node)) {
+      const items: unknown[] = node;
+      stack.push(...items);
+    } else if (node !== null && typeof node === 'object') {
+      const record = node as { id?: unknown; version?: unknown };
+      if (record.id === id && typeof record.version === 'number') return record.version;
+      stack.push(...(Object.values(node) as unknown[]));
+    }
+  }
+  throw new Error(`record ${id} not found`);
 }
 
 /** e2e-menu-hu: a Hungarian-source, forint-priced venue (isolation and formatting). */
@@ -176,8 +239,8 @@ setup('publish the menu fixtures through the owner API', async () => {
       extraHTTPHeaders: {
         authorization: `Session ${token ?? ''}`,
         'x-platform-bff-credential': E2E_BFF_CREDENTIAL,
-        // Its own owner-API budget, apart from every browser visitor.
-        'x-platform-client-address': '192.0.2.10',
+        // Each owner its own owner-API budget, apart from every browser visitor.
+        'x-platform-client-address': `192.0.2.${String(10 + Object.keys(BUILDERS).indexOf(slug))}`,
       },
     });
     try {

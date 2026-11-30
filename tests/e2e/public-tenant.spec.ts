@@ -184,19 +184,41 @@ test.describe('per-visitor limits through the web tier (D-037)', () => {
   }) => {
     const greedy = visitorHeaders('greedy');
     const statuses: number[] = [];
-    // The API allows 120 public requests per visitor and minute (D-031/D-037).
+    // The API allows 120 public requests per visitor and minute (D-031/D-037). The Offers page
+    // makes ONE API call per view (the tenant); Home and Menu make two since Phase 5 Run 2
+    // (G-419; pinned by the next test).
     for (let i = 0; i < 125; i += 1) {
-      statuses.push((await request.get(web(baseURL, `/${OTHER}`), { headers: greedy })).status());
+      statuses.push(
+        (await request.get(web(baseURL, `/${OTHER}/offers`), { headers: greedy })).status(),
+      );
     }
     expect(statuses.slice(0, 100).every((s) => s === 200)).toBe(true);
     // Refused at the API: the visitor gets the generic error state, never a tenant page.
     expect(statuses.at(-1)).toBe(500);
-    const refused = await request.get(web(baseURL, `/${OTHER}`), { headers: greedy });
+    const refused = await request.get(web(baseURL, `/${OTHER}/offers`), { headers: greedy });
     expect(await refused.text()).not.toContain('E2E Bistro');
     // Another visitor is unaffected.
     const other = await request.get(web(baseURL, `/${OTHER}`), {
       headers: visitorHeaders('patient'),
     });
     expect(other.status()).toBe(200);
+  });
+
+  test('a Home view costs two public calls since Run 2 (G-419): 60 views, then refused', async ({
+    request,
+    baseURL,
+  }, testInfo) => {
+    // A reserved visitor address the shared hash never produces (last octet 255), one per
+    // project, so exhausting it cannot throttle any other test (G-57).
+    const project = ['chromium-desktop', 'chromium-mobile', 'chromium-tablet'].indexOf(
+      testInfo.project.name,
+    );
+    const headers = { 'x-forwarded-for': `198.18.${String(project + 20)}.255` };
+    const statuses: number[] = [];
+    for (let i = 0; i < 64; i += 1) {
+      statuses.push((await request.get(web(baseURL, `/${OTHER}`), { headers })).status());
+    }
+    expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
+    expect(statuses.slice(60).every((s) => s === 500)).toBe(true);
   });
 });
