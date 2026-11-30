@@ -2,7 +2,7 @@
 // provenance). Real PostgreSQL; the API path runs as the restricted runtime role with the
 // production statement timeout (10 s). The cluster superuser seeds full-size fixtures in bulk,
 // holds competing locks and runs the audit query.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 import { sql } from 'kysely';
 import pg from 'pg';
@@ -118,30 +118,13 @@ const time = async <R>(f: () => Promise<R>): Promise<[R, number]> => {
 const measured: Record<string, unknown> = {};
 
 /**
- * The G-414 audit query (operational detection, run by an administrator, for the tenants in
- * `$1`): every publication whose number of provenance rows differs from the number of allergen
- * facts its snapshot carries, which includes a publication inserted without provenance. One
- * JSON-path pass per publication and grouped counts, so it stays fast at full size. Row-level
- * correctness (location, state, history link) is enforced by the derivation and the link
- * trigger and is tested elsewhere.
+ * The G-414 audit query, the canonical file used by the weekly procedure
+ * (docs/security/publication-provenance-audit.md). `$1` limits it to the given tenants.
  */
-const AUDIT = `
-  WITH facts AS (
-    SELECT p.tenant_id, p.id AS publication_id,
-           (SELECT count(*) FROM jsonb_path_query(convert_from(p.snapshot, 'UTF8')::jsonb,
-              'strict $.menus[*].categories[*].items[*].allergens[*]'))
-         + (SELECT count(*) FROM jsonb_path_query(convert_from(p.snapshot, 'UTF8')::jsonb,
-              'strict $.menus[*].categories[*].subcategories[*].items[*].allergens[*]')) AS facts
-    FROM app.menu_publications p WHERE p.tenant_id = ANY ($1::uuid[])
-  ), rows AS (
-    SELECT tenant_id, publication_id, count(*) AS provenance
-    FROM app.menu_publication_allergen_provenance
-    WHERE tenant_id = ANY ($1::uuid[]) GROUP BY tenant_id, publication_id
-  )
-  SELECT f.publication_id, f.facts::int AS facts, coalesce(r.provenance, 0)::int AS provenance
-  FROM facts f LEFT JOIN rows r
-    ON r.tenant_id = f.tenant_id AND r.publication_id = f.publication_id
-  WHERE f.facts <> coalesce(r.provenance, 0)`;
+const AUDIT = readFileSync(
+  new URL('../../../audit/publication-provenance-audit.sql', import.meta.url),
+  'utf8',
+);
 
 beforeAll(() => {
   // The production pool settings: statement timeout 10 s (database.ts default).
@@ -378,6 +361,10 @@ describe('G-414: audit query and the documented residual', () => {
   it('finds no inconsistency in any publication written by the supported path', async () => {
     expect(tenantsHere.length).toBeGreaterThan(5);
     expect(await q(AUDIT, [tenantsHere])).toEqual([]);
+    // The all-tenant form (NULL, as the weekly procedure runs it) flags none of these tenants.
+    // Other test files deliberately write synthetic publications, so it is not asserted empty.
+    const all = await q<{ tenant_id: string }>(AUDIT, [null]);
+    expect(all.filter((r) => tenantsHere.includes(r.tenant_id))).toEqual([]);
   });
 
   it('LIMITATION (documented, G-414): the runtime credential can insert a publication without provenance; the audit query detects it', async () => {
@@ -440,7 +427,13 @@ describe('G-414: audit query and the documented residual', () => {
         [t.tenantId],
       ]);
       expect(found.rows).toEqual([
-        { publication_id: expect.any(String) as unknown, facts: 1, provenance: 0 },
+        {
+          tenant_id: t.tenantId,
+          publication_id: expect.any(String) as unknown,
+          sequence: 1,
+          facts: 1,
+          provenance: 0,
+        },
       ]);
       await client.query('ROLLBACK');
     } finally {

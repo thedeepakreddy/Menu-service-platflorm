@@ -353,6 +353,70 @@ describe('refusals (OD-3: stale, then blocked)', () => {
   });
 });
 
+describe('actor attribution with several memberships (G-416)', () => {
+  /**
+   * A tenant whose membership table holds a revoked previous owner as well as the active owner
+   * (as after an ownership transfer), inserted before or after the active one. Staff roles do
+   * not exist (role = 'owner', one active membership per tenant), so this is the multi-row case
+   * the schema allows today.
+   */
+  async function withRevokedPrevious(order: 'revoked-first' | 'revoked-last'): Promise<T> {
+    const t = await seedTenant(adminUrl, { owner: null });
+    const [active, previous] = [await seedAccount(adminUrl), await seedAccount(adminUrl)];
+    const insert = (account: string, status: string) =>
+      q(
+        `INSERT INTO app.memberships (tenant_id, account_id, role, status)
+         VALUES ($1, $2, 'owner', $3)`,
+        [t.tenantId, account, status],
+      );
+    if (order === 'revoked-first') {
+      await insert(previous, 'revoked');
+      await insert(active, 'active');
+    } else {
+      await insert(active, 'active');
+      await insert(previous, 'revoked');
+    }
+    const actor = { accountId: active, tenantSlug: t.slug };
+    await menus.createSettings(actor, { currency: 'EUR', sourceLocale: 'en' });
+    return { tenantId: t.tenantId, accountId: active, slug: t.slug, actor };
+  }
+
+  it.each(['revoked-first', 'revoked-last'] as const)(
+    'records the session account as publication and activity actor (%s)',
+    async (order) => {
+      const t = await withRevokedPrevious(order);
+      await publishable(t);
+      const result = await menus.publish(t.actor, { fingerprint: await fingerprintOf(t) });
+      expect(result.created).toBe(true);
+      const [publication] = await q<{ actor: string }>(
+        'SELECT actor_account_id AS actor FROM app.menu_publications WHERE tenant_id = $1',
+        [t.tenantId],
+      );
+      expect(publication?.actor).toBe(t.accountId);
+      const activity = await q<{ actor: string }>(
+        `SELECT actor_account_id AS actor FROM app.menu_activity
+         WHERE tenant_id = $1 AND action = 'menu.published'`,
+        [t.tenantId],
+      );
+      expect(activity).toEqual([{ actor: t.accountId }]);
+    },
+  );
+
+  it('refuses the revoked previous owner outright', async () => {
+    const t = await withRevokedPrevious('revoked-first');
+    await publishable(t);
+    const fingerprint = await fingerprintOf(t);
+    const [previous] = await q<{ account: string }>(
+      "SELECT account_id AS account FROM app.memberships WHERE tenant_id = $1 AND status = 'revoked'",
+      [t.tenantId],
+    );
+    await notFound(
+      menus.publish({ ...t.actor, accountId: previous?.account ?? '' }, { fingerprint }),
+    );
+    expect(await written(t)).toEqual({ activity: 0, publications: 0, provenance: 0 });
+  });
+});
+
 describe('idempotency (P-12)', () => {
   it('publishing the active state again creates nothing and returns the active publication', async () => {
     const t = await tenant();

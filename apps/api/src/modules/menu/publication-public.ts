@@ -5,7 +5,8 @@ import type { PublicMenu, PublicationSnapshot } from '@platform/contracts';
  * Phase 8a.3 — the public projection of a publication (P-13; G-401 gate; D-048).
  *
  * The stored snapshot keeps allergen facts (P-6). Customer-facing allergen display is not
- * allowed while G-401 is open, so the public menu is the snapshot WITHOUT them: every item's
+ * allowed while G-401 is open, so the public menu is the snapshot WITHOUT them (and without the
+ * internal media reference, D-048.3): every item's
  * `allergens` is left out (an explicit allowlist of public fields), and the result is validated
  * against the strict public schema,
  * which has no place for allergen facts. Anything unexpected throws (fail closed: the route
@@ -20,7 +21,6 @@ export function toPublicMenu(snapshot: PublicationSnapshot): PublicMenu {
     texts: i.texts,
     price: i.price,
     availability: i.availability,
-    mediaRef: i.mediaRef,
     flags: i.flags,
     modifierGroups: i.modifierGroups,
   });

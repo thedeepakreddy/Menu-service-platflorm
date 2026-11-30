@@ -357,7 +357,6 @@ describe('owner history and public menu contracts (8a.3)', () => {
       texts: [{ ...t, shortDescription: null, description: null, altText: null }],
       price: { presentation: 'fixed', amountMinor: 1 },
       availability: 'available',
-      mediaRef: null,
       flags: { featured: false, new: false, seasonal: false },
       modifierGroups: [],
     };
@@ -371,5 +370,8 @@ describe('owner history and public menu contracts (8a.3)', () => {
     expect(ok(publicMenuSchema, menu({ ...publicItem, allergens: [] }))).toBe(false);
     expect(ok(publicMenuSchema, { ...menu(publicItem), sequence: 1 })).toBe(false);
     expect(ok(publicMenuSchema, { ...menu(publicItem), fingerprint: FP })).toBe(false);
+    // D-048.3: no media reference in the public menu, not even null.
+    expect(ok(publicMenuSchema, menu({ ...publicItem, mediaRef: null }))).toBe(false);
+    expect(ok(publicMenuSchema, menu({ ...publicItem, mediaRef: 'media:x' }))).toBe(false);
   });
 });

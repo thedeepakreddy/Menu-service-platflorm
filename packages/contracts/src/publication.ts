@@ -336,9 +336,10 @@ export const publicationHistoryQuerySchema = z
  * not allowed: this schema has no place for allergen facts at all, and is strict at every
  * level, so a response carrying them cannot validate. Showing them later needs the G-401
  * decision and a new contract version. No record id, tenant id, account id, sequence or
- * fingerprint appears.
+ * fingerprint appears. D-048.3 (owner, 2026-11-30): no media reference either (`mediaRef` is an
+ * internal token until media infrastructure and its security contract are approved).
  */
-const publicItemSchema = snapshotItemSchema.omit({ allergens: true }).strict();
+const publicItemSchema = snapshotItemSchema.omit({ allergens: true, mediaRef: true }).strict();
 const publicSubcategorySchema = z
   .object({ texts: z.array(snapshotNameTextSchema), items: z.array(publicItemSchema) })
   .strict();

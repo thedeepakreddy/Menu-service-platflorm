@@ -10,7 +10,7 @@ const item = {
   texts: [{ ...text, shortDescription: null, description: 'Hot', altText: null }],
   price: { presentation: 'fixed' as const, amountMinor: 900 },
   availability: 'available' as const,
-  mediaRef: null,
+  mediaRef: 'media:soup',
   flags: { featured: false, new: false, seasonal: false },
   allergens: [
     {
@@ -42,17 +42,25 @@ describe('public projection (G-401)', () => {
     expect(json).not.toContain('allergen');
     expect(json).not.toContain('confirmedAt');
     expect(json).not.toContain('contains');
+    expect(json).not.toContain('mediaRef'); // D-048.3
     const rest = {
       texts: item.texts,
       price: item.price,
       availability: item.availability,
-      mediaRef: item.mediaRef,
       flags: item.flags,
       modifierGroups: item.modifierGroups,
     };
     expect(menu.menus[0]?.categories[0]?.items[0]).toEqual(rest);
     expect(menu.menus[0]?.categories[0]?.subcategories[0]?.items[0]).toEqual(rest);
     expect(menu.currency).toBe('EUR');
+  });
+
+  it('publishes exactly the approved item fields (D-048.3 allowlist)', () => {
+    const menu = toPublicMenu(snapshot);
+    const publicItem = menu.menus[0]?.categories[0]?.items[0] ?? {};
+    expect(Object.keys(publicItem).sort()).toEqual(
+      ['availability', 'flags', 'modifierGroups', 'price', 'texts'].sort(),
+    );
   });
 
   it('has a strict public schema with no place for allergen facts', () => {

@@ -39,7 +39,7 @@ import type {
 import { sql } from 'kysely';
 import type { z } from 'zod';
 
-import { withTenant } from '../../infrastructure/database/database.js';
+import { withReadRetry, withTenant } from '../../infrastructure/database/database.js';
 import type { Db } from '../../infrastructure/database/database.js';
 import { DATABASE } from '../../infrastructure/database/database.module.js';
 import { TenancyService } from '../tenancy/index.js';
@@ -1203,18 +1203,22 @@ export class MenuService {
   async publicMenu(slug: string): Promise<PublicMenu | undefined> {
     const tenant = await this.tenancy.resolveActiveTenant(slug);
     if (tenant === undefined) return undefined;
-    const row = await withTenant(
-      this.db,
-      tenant.id,
-      async (trx) =>
-        (
-          await sql<{ snapshot: Buffer }>`
+    // An idempotent read: retried once if a pooled connection was just lost (audit B-01), like
+    // the public tenant resolution (post-8a review R-1).
+    const row = await withReadRetry(() =>
+      withTenant(
+        this.db,
+        tenant.id,
+        async (trx) =>
+          (
+            await sql<{ snapshot: Buffer }>`
           SELECT p.snapshot FROM app.menu_publications p
           WHERE EXISTS (SELECT 1 FROM app.tenants t
                         WHERE t.id = (SELECT app.current_tenant_id()) AND t.status = 'active')
           ORDER BY p.sequence DESC LIMIT 1
         `.execute(trx)
-        ).rows[0],
+          ).rows[0],
+      ),
     );
     return row === undefined ? undefined : publicMenuFromBytes(row.snapshot);
   }
