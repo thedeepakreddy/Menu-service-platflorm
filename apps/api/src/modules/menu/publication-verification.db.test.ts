@@ -367,6 +367,28 @@ describe('G-414: audit query and the documented residual', () => {
     expect(all.filter((r) => tenantsHere.includes(r.tenant_id))).toEqual([]);
   });
 
+  it('reports a publication whose stored snapshot is not JSON, instead of failing', async () => {
+    const t = await tenant();
+    const client = new pg.Client({ connectionString: adminUrl });
+    await client.connect();
+    try {
+      // Shown, not kept: a superuser (standing in for a credential holder) stores non-JSON bytes.
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO app.menu_publications (tenant_id, id, sequence, fingerprint, schema_version,
+           snapshot, serialized_bytes, active_items, actor_account_id)
+         SELECT $1, gen_random_uuid(), 1, encode(sha256(convert_to('not json', 'UTF8')), 'hex'), 1,
+                convert_to('not json', 'UTF8'), 8, 0, $2`,
+        [t.tenantId, t.accountId],
+      );
+      const found = await client.query<{ facts: number | null }>(AUDIT, [[t.tenantId]]);
+      expect(found.rows.map((r) => r.facts)).toEqual([null]);
+      await client.query('ROLLBACK');
+    } finally {
+      await client.end();
+    }
+  });
+
   it('LIMITATION (documented, G-414): the runtime credential can insert a publication without provenance; the audit query detects it', async () => {
     const t = await tenant();
     const body = JSON.stringify({

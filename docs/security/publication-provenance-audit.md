@@ -27,6 +27,11 @@ the database level. The residual is accepted, not closed (G-414).
   - Example: `psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -c 'BEGIN READ ONLY' -f apps/api/audit/publication-provenance-audit.sql`.
   - Bind `$1` as `NULL` (for psql, replace `$1::uuid[]` with `NULL::uuid[]` in a copy).
 - **Pass:** the query returns no rows.
+- **Requirement:** PostgreSQL 16 or later (the query uses `pg_input_is_valid`).
+- **A stored snapshot that is not JSON** is returned as a finding, with `facts` NULL.
+- **If the query fails with an error,** treat that as a finding. For example, stored bytes that
+  are not valid UTF-8 make `convert_from` raise. Locate the publication by running the query per tenant (`$1` = a single tenant id); the
+  tenant whose run fails holds it. Escalate (section 4).
 
 ## 3. Record
 

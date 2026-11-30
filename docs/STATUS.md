@@ -993,18 +993,18 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 **Post-8a review follow-up verification** (this session; details:
 [verification report §7](audit/phase-8a-verification-report.md); decisions: D-049):
 
-| Gate                | Result                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| `pnpm format:check` | pass                                                                                |
-| `pnpm lint`         | pass (zero warnings)                                                                |
-| `pnpm typecheck`    | pass                                                                                |
-| `pnpm test`         | 711 passed (82 + 229 + 304 + 96)                                                    |
-| `pnpm test:db`      | 597 passed (was 585; +3 G-416, +7 follow-up, +2 R-2 measurement)                    |
-| `pnpm arch`         | 0 violations                                                                        |
-| `pnpm build`        | pass                                                                                |
-| `pnpm test:e2e`     | 216 passed                                                                          |
-| Mutation checks     | T17 caught (G-416); "no retry" caught (R-1); "`mediaRef` restored" caught (D-048.3) |
-| Specification PDFs  | unchanged                                                                           |
+| Gate                | Result                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                  |
+| `pnpm lint`         | pass (zero warnings)                                                                  |
+| `pnpm typecheck`    | pass                                                                                  |
+| `pnpm test`         | 711 passed (82 + 229 + 304 + 96)                                                      |
+| `pnpm test:db`      | 598 passed (was 585; +3 G-416, +7 follow-up, +2 R-2 measurement, +1 audit robustness) |
+| `pnpm arch`         | 0 violations                                                                          |
+| `pnpm build`        | pass                                                                                  |
+| `pnpm test:e2e`     | 216 passed                                                                            |
+| Mutation checks     | T17 caught (G-416); "no retry" caught (R-1); "`mediaRef` restored" caught (D-048.3)   |
+| Specification PDFs  | unchanged                                                                             |
 
 - **Gaps:** G-416 and G-417 (R-1) closed; G-414 accepted residual; G-412 accepted.
 - **Open:** G-418 (R-2), G-401, G-402, G-404, G-406, G-411, G-415 and PP-01 – PP-11.

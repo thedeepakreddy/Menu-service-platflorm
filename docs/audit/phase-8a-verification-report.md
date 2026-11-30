@@ -143,3 +143,13 @@ Measurement only; nothing was changed.
 4. Settling PP-04 (edge rate limiting) and PP-06 (timeouts) before production.
 
 G-418 stays open.
+
+**CI #59** (`2ebfe04`) failed on one test.
+
+- **Cause:** a real defect in the audit query. In `strict` JSON-path mode, the all-tenant form
+  raised an error on a stored snapshot without a `menus` key (the schema tests' synthetic rows).
+  A credential-level insertion of an unexpected shape would likewise have made the audit fail
+  instead of reporting it.
+- **Fix:** lax paths, and `pg_input_is_valid` so a non-JSON snapshot is reported (`facts`
+  NULL). A test covers the non-JSON case.
+- The failure was reproduced locally by running the schema tests first, as CI does.
