@@ -106,3 +106,40 @@ Mutation testing is targeted, not exhaustive.
   recorded in the Phase 8a completion report delivered to the owner, not in STATUS: a commit
   cannot record its own CI run. (Corrected in the post-8a review; this line previously said the
   result was recorded in STATUS.)
+
+## 7. Post-8a review follow-up (owner authorization; D-049)
+
+| Item                         | Result                                                                                                                                                                         | Evidence                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| D-048.3 `mediaRef` exclusion | The public schema and projection omit it. Exact public key sets tested; a mutant restoring it is caught                                                                        | `publication-public.test.ts`, `publication-followup.db.test.ts`, contract tests                    |
+| D-048.1, .2, .4              | Unchanged code; new evidence: cursor boundaries, determinism, isolation, repeated validation with no writes, malformed bodies, HTTP 500 on an integrity failure                | `publication-followup.db.test.ts`                                                                  |
+| G-416                        | Revoked previous owner before and after the active owner: the publication and activity actors equal the session account. **T17 caught** (it failed in the "revoked-last" case) | `publication-transaction.db.test.ts`                                                               |
+| R-1 (G-417)                  | `withReadRetry` around the public read. A terminated in-flight read succeeds on the retry; the test fails without the fix; a permission error is not retried into success      | `publication-followup.db.test.ts`                                                                  |
+| G-414                        | Accepted residual. Weekly audit procedure; the canonical query file is run by the tests, scoped and all-tenant                                                                 | `docs/security/publication-provenance-audit.md`, `apps/api/audit/publication-provenance-audit.sql` |
+
+**R-2 (G-418) measurements.** Local, in one process (API and test client), three runs.
+Measurement only; nothing was changed.
+
+| Case                                    | Snapshot    | Public response | Parse, validate and project (p50 / p95) | HTTP end to end (p50 / p95) | 10 concurrent |
+| --------------------------------------- | ----------- | --------------- | --------------------------------------- | --------------------------- | ------------- |
+| Representative: 150 items, 7 facts each | 204,724 B   | 105,874 B       | 2 – 3 / 11 – 16 ms                      | 8 – 12 / 44 – 54 ms         | 58 – 88 ms    |
+| Maximum: 2,000 items, long texts        | 4,095,710 B | 4,033,710 B     | 14 – 18 / 27 – 34 ms                    | 71 – 79 / 87 – 103 ms       | 622 – 681 ms  |
+
+- **Memory:** the process RSS rose by 51 – 85 MB during the 10 concurrent maximum responses.
+- **Compression figure:** gzip gives 31,580 B for the maximum, but the synthetic text is a single
+  repeated character, so it is unrealistic. Real menus compress far less.
+
+**Implications:**
+
+- One process serves about 15 maximum responses per second, about 60 MB/s.
+- At the public limit of 120 per minute per client, one client can draw about 8 MB/s.
+- `no-store` (P-15) rules out shared caching.
+
+**Recommendations, not implemented, each needing a decision:**
+
+1. HTTP response compression for this route.
+2. A lower route-specific public rate limit.
+3. Measuring real menus' sizes before choosing.
+4. Settling PP-04 (edge rate limiting) and PP-06 (timeouts) before production.
+
+G-418 stays open.

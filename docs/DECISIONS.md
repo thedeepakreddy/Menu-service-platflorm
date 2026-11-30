@@ -1849,8 +1849,9 @@ and `MenuService.publish`. See
 
 **Title:** Phase 8a.3: publication HTTP contract and public delivery.
 **Status:** approved scope (owner master authorization for the remaining Phase 8a, 2026-11-30;
-P-2, P-3, P-13 – P-15, D-044, G-401). The implementation choices below are **proposed**, for
-owner review.
+P-2, P-3, P-13 – P-15, D-044, G-401). The implementation choices below were **proposed**, for
+owner review. **They were approved, with the `mediaRef` amendment, in [D-049](#d-049).** This
+record is kept as originally written.
 **Authority:** Doc 04 §15.2 ("public content delivery should use the latest successfully
 published version"), Doc 05 Phase 8, D-044, D-045, D-046 (OD-4), D-047.
 
@@ -1884,3 +1885,21 @@ published version"), Doc 05 Phase 8, D-044, D-045, D-046 (OD-4), D-047.
   published.
 
 **The specification PDFs are not modified.**
+
+## D-049
+
+**Title:** Post-Phase 8a review decisions: D-048 approved (with amendment), G-414 and G-412
+accepted.
+**Status:** approved (owner), 2026-11-30, in the post-8a review follow-up authorization.
+**Authority:** D-045 – D-048; the post-8a review; Doc 04 §8, §14, §15.
+
+| ID      | Decision                                                                                                                                                                                     | Implementation and evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-048.1 | History pagination approved: 50 per page, `?before=<sequence>`, strict query validation, bounded and deterministic, history preserved                                                        | Unchanged code. Tests for cursor boundaries (`before` = 1, exact page, beyond the newest), determinism, empty results, malformed cursors, tenant isolation and authorization (`publication-followup.db.test.ts`, `publication-api.db.test.ts`)                                                                                                                                                                                                                                      |
+| D-048.2 | Validation is `POST` with a strict `{}` body, with no side effects                                                                                                                           | Unchanged code. Tests for repeated validation, no writes, every non-`{}` body (array, `null`, string, extra keys) refused, and authorization                                                                                                                                                                                                                                                                                                                                        |
+| D-048.3 | The public field allowlist is approved, **amended: `mediaRef` is excluded** until media infrastructure and its security contract are approved                                                | `publicMenuSchema` omits `mediaRef`; the projection no longer copies it. Public items carry exactly `texts` (with `state`, `name`, `shortDescription`, `description`, `altText`), `price`, `availability`, `flags` and `modifierGroups` (options: `texts`, `priceDeltaMinor`, `availability`). No ids, sequence, fingerprint, publication time, allergen facts, provenance, activity, owner data or media reference. Exact key sets tested; a mutant restoring `mediaRef` is caught |
+| D-048.4 | Route statuses approved: 201 new, 200 no-op, 409 stale, 422 blocked, 400 malformed, 404 tenant or authorization refusal, 500 integrity failure; the public 404 is the same for every failure | Each status tested; the integrity 500 is now also tested over HTTP                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| G-414   | The bounded residual is formally **accepted** (not closed): no SECURITY DEFINER, provenance read grant, owner UPDATE or other excluded mechanism. Weekly detection audit                     | `docs/security/publication-provenance-audit.md`; canonical query `apps/api/audit/publication-provenance-audit.sql`, run by the tests                                                                                                                                                                                                                                                                                                                                                |
+| G-412   | The limits (5,000 items, 4 MiB, 200 findings) and their interaction are **accepted** as a design trade-off, not a defect                                                                     | No change                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+The specification PDFs are not modified.

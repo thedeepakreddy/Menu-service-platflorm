@@ -128,3 +128,19 @@ below is to be checked against the code at the commit named here, not taken from
 - TypeScript / NestJS API review.
 - Familiarity with EU Regulation 1169/2011 allergen information, for G-401 context only. The
   legal decision itself needs a qualified legal reviewer.
+
+## 8. Addendum: post-8a review follow-up (D-049)
+
+Changes made after the baseline in §1. They are to be reviewed with it.
+
+- **Public menu:** the item field `mediaRef` was removed (D-048.3 amendment). The public read is
+  retried once after a lost connection (R-1).
+- **Tests:** actor attribution with several memberships (G-416, closed); D-048 evidence; R-2
+  measurements.
+- **G-414:** formally accepted residual with a weekly audit
+  (`docs/security/publication-provenance-audit.md`). Question 4 above is still open for the
+  reviewer.
+- **Commits** are listed in STATUS. CI evidence for the follow-up is in the follow-up
+  completion report.
+
+This addendum, like the package, is not an independent review. PP-10 stays open.

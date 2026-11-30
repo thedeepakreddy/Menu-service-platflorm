@@ -976,18 +976,39 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 
 ## Phase 8a — Publishing core: progress ledger
 
-| Milestone | Scope                                                       | Commit / CI                           | Status                           |
-| --------- | ----------------------------------------------------------- | ------------------------------------- | -------------------------------- |
-| 8a.0      | Read-only preflight (findings C-1 – C-9)                    | —                                     | decided by the owner (D-045)     |
-| 8a.1      | Contracts and validation policy (no persistence, no routes) | `f78c085`, CI #52                     | implemented; reviewed (G-413)    |
-| 8a.1-R    | G-413 review amendments and verification                    | `eb486cd`, CI #53                     | implemented; accepted            |
-| 8a.2.0    | Persistence design and schema preflight (read-only)         | —                                     | decided by the owner (D-046)     |
-| 8a.2.1    | Publication persistence schema (migration 0010)             | `54002b1`, CI #54                     | implemented; accepted            |
-| 8a.2.2    | Coherent reader and validation service (read only)          | `fb06351`, CI #55                     | implemented; accepted            |
-| 8a.2.3    | Atomic publishing transaction (D-047 order)                 | `7d1ee18`, CI #56                     | implemented; accepted            |
-| 8a.2.4    | Internal adversarial verification of 8a.2 (checkpoint)      | this change                           | passed (no critical/high/medium) |
-| 8a.3      | Owner publication routes and public menu (D-048)            | this change (CI reported at the gate) | implemented; awaiting review     |
-| Phase 5   | Customer experience                                         | —                                     | **not authorized**               |
+| Milestone | Scope                                                                                                                      | Commit / CI                                              | Status                           |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------- |
+| 8a.0      | Read-only preflight (findings C-1 – C-9)                                                                                   | —                                                        | decided by the owner (D-045)     |
+| 8a.1      | Contracts and validation policy (no persistence, no routes)                                                                | `f78c085`, CI #52                                        | implemented; reviewed (G-413)    |
+| 8a.1-R    | G-413 review amendments and verification                                                                                   | `eb486cd`, CI #53                                        | implemented; accepted            |
+| 8a.2.0    | Persistence design and schema preflight (read-only)                                                                        | —                                                        | decided by the owner (D-046)     |
+| 8a.2.1    | Publication persistence schema (migration 0010)                                                                            | `54002b1`, CI #54                                        | implemented; accepted            |
+| 8a.2.2    | Coherent reader and validation service (read only)                                                                         | `fb06351`, CI #55                                        | implemented; accepted            |
+| 8a.2.3    | Atomic publishing transaction (D-047 order)                                                                                | `7d1ee18`, CI #56                                        | implemented; accepted            |
+| 8a.2.4    | Internal adversarial verification of 8a.2 (checkpoint)                                                                     | this change                                              | passed (no critical/high/medium) |
+| 8a.3      | Owner publication routes and public menu (D-048)                                                                           | `2128589` (CI #57 failed, test-only), `d604a32` (CI #58) | accepted (Phase 8a complete)     |
+| Post-8a   | Review follow-up (D-049: D-048 approved, `mediaRef` excluded, G-416 closed, R-1 fixed, R-2 measured, G-414/G-412 accepted) | this change (CI reported at the gate)                    | done; awaiting review            |
+| Phase 5   | Customer experience                                                                                                        | —                                                        | **not authorized**               |
+
+**Post-8a review follow-up verification** (this session; details:
+[verification report §7](audit/phase-8a-verification-report.md); decisions: D-049):
+
+| Gate                | Result                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                |
+| `pnpm lint`         | pass (zero warnings)                                                                |
+| `pnpm typecheck`    | pass                                                                                |
+| `pnpm test`         | 711 passed (82 + 229 + 304 + 96)                                                    |
+| `pnpm test:db`      | 597 passed (was 585; +3 G-416, +7 follow-up, +2 R-2 measurement)                    |
+| `pnpm arch`         | 0 violations                                                                        |
+| `pnpm build`        | pass                                                                                |
+| `pnpm test:e2e`     | 216 passed                                                                          |
+| Mutation checks     | T17 caught (G-416); "no retry" caught (R-1); "`mediaRef` restored" caught (D-048.3) |
+| Specification PDFs  | unchanged                                                                           |
+
+- **Gaps:** G-416 and G-417 (R-1) closed; G-414 accepted residual; G-412 accepted.
+- **Open:** G-418 (R-2), G-401, G-402, G-404, G-406, G-411, G-415 and PP-01 – PP-11.
+- **Not production-ready.**
 
 **Phase 8a completion verification** (this session, on the final 8a tree; details:
 [verification report](audit/phase-8a-verification-report.md)):

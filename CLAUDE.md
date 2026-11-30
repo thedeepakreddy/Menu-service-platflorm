@@ -90,8 +90,11 @@ them, the documents in `docs/` win and this file should be corrected.
   Publishing (`MenuService.publish`, 8a.2.3, D-047) writes the `menu.published` activity FIRST
   (tenant lock), then takes the publication lock, re-checks, and only then reads. Keep that order.
   Publication routes (8a.3, D-048) are in `menu-owner-api.md` §9. The public menu
-  (`GET /public/tenants/:slug/menu`) is an allowlist projection WITHOUT allergen facts (G-401):
+  (`GET /public/tenants/:slug/menu`) is an allowlist projection WITHOUT allergen facts (G-401)
+  and WITHOUT `mediaRef` (D-049):
   never add a field to `publicMenuSchema` or the projection without the governing decision.
+  The G-414 weekly audit query is `apps/api/audit/publication-provenance-audit.sql`
+  (procedure: `docs/security/publication-provenance-audit.md`); the tests run that file.
 - **Owner menu API (Phase 4 M4.4).** The canonical route contract is
   `docs/architecture/menu-owner-api.md`. The controller stays thin: no database access, no domain
   rule. The account comes from the session, the tenant from `:slug`. Routes outside that

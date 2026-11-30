@@ -461,3 +461,15 @@ Decision: [D-048](../DECISIONS.md#d-048). Routes: `menu-owner-api.md` §9.
      against `publicMenuSchema`.
 - The draft and older publications are never read. Any unexpected data is a 500, never an
   unfiltered menu.
+
+## 14. Post-8a review follow-up (D-049)
+
+- **D-048 approved,** with the amendment that the public menu excludes `mediaRef`. Public item
+  fields are exactly `texts`, `price`, `availability`, `flags` and `modifierGroups`.
+- **R-1:** the public publication read is wrapped in `withReadRetry`, like the public tenant
+  resolution (tested with a terminated in-flight backend).
+- **G-414:** accepted residual with a weekly detection audit
+  (`docs/security/publication-provenance-audit.md`).
+- **G-412:** accepted design trade-off.
+- **G-416:** closed by tests.
+- **R-2 (G-418):** measured only; no change.

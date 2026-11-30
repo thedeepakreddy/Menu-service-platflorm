@@ -230,7 +230,7 @@ conventions as §1 – §2: OwnerGuard, the account only from the session, the t
 
 **Public route** (not an owner route; listed for completeness): `GET /public/tenants/:slug/menu`.
 
-- **Response:** 200 `publicMenuSchema`, the active publication without allergen facts (G-401).
+- **Response:** 200 `publicMenuSchema`, the active publication without allergen facts (G-401) and without the media reference (D-049, D-048.3).
 - **Refusals:** the same 404 for a malformed, unknown, suspended, retired or never-published
   tenant (P-14).
 - **Limits and caching:** the `public-tenant` rate-limit group applies, and the response is
