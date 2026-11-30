@@ -109,9 +109,21 @@ them, the documents in `docs/` win and this file should be corrected.
   test provider). See `apps/web/.env.example` and `apps/api/.env.example`.
 - `pnpm test:db` and `pnpm test:e2e` need a **throwaway, loopback** PostgreSQL superuser URL in
   `TEST_DATABASE_ADMIN_URL`; they fail (never skip) without it. e2e also needs
-  `E2E_API_DATABASE_URL`, printed by `node apps/api/test/db/provision-cli.ts platform_e2e`. Set
+  `E2E_API_DATABASE_URL` and `E2E_SEED_OWNER_SESSIONS`, both printed by
+  `node apps/api/test/db/provision-cli.ts platform_e2e`. Set
   `E2E_SEED_OWNER_ISSUER=https://127.0.0.1:39443` and `E2E_SEED_OWNER_SUBJECT=user-1` for that
-  command so the browser login test has its owner. Test provisioning also creates `app_definer`.
+  command so the browser login test has its owner and the menu fixtures are seeded. The session
+  tokens are random per run and never committed. The Playwright `seed` project
+  (`tests/e2e/publish.setup.ts`) publishes the menu fixtures through the real owner API before
+  the browser projects run. Test provisioning also creates `app_definer`.
+- **Customer menu (Phase 5 Run 1, D-050).** The Menu tab fetches `GET /public/tenants/:slug/menu`
+  only after the layout resolved the tenant, by the same canonical slug
+  (`apps/web/src/public/menu-client.ts`), and accepts only a reply that passes the strict
+  `publicMenuSchema`; anything else is the error state. `customer/menu-view.ts` is the web-side
+  allowlist of rendered fields (names, price, availability; source locale only). Do not render
+  descriptions, flags, options, images or any allergen or dietary information there without the
+  governing decision (Run 2; G-401). The error boundary's `retry`, not `reset`, re-asks the
+  server (F-R1-01).
 
 ## Commands (run from the repository root)
 

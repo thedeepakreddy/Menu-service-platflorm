@@ -4,7 +4,7 @@ Implementation status is established only by inspected repository state and exec
 (Doc 05 §1, §3). Planning documents are not evidence. Phase order is governed by Document 05
 ([D-001](DECISIONS.md#d-001)).
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-11-30_
 
 ## Phase ledger
 
@@ -15,7 +15,7 @@ _Last updated: 2026-11-29_
 | 2     | Tenant & identity                        | **CLOSED** 2026-11-28 — **PASS WITH CONDITIONS**. Verified closure commit `8016cc8` (clean room + CI #27 success). Owner accepted R-01 – R-08 (Phase 2 only, not production approval); PP-01 – PP-11 open                                                                                                                   | See "Phase 2 formal closure"; [`audit/phase-2-remediation-report.md`](audit/phase-2-remediation-report.md) §26 |
 | 3     | Customer platform foundation             | **CLOSED** 2026-11-28 — accepted by the owner (D-042). Code commit `a9e27a2` (CI #39 success, clean room); closure documentation `d3a3a58` (CI #40 success). Residuals G-50 – G-57; PP-01 – PP-11 open                                                                                                                      | See "Phase 3 formal closure"; [`audit/phase-3-report.md`](audit/phase-3-report.md)                             |
 | 4     | Menu domain                              | **CLOSED** (M4.6, 2026-11-29). M4.0 – M4.5 delivered with exact-commit CI (#41 – #50); code baseline `f8e9c99`; [closure report](audit/phase-4-closure-report.md). Not production-ready (PP-01 – PP-11 open); G-411 open; owner review of the closure record pending                                                        | [`architecture/phase-4-plan.md`](architecture/phase-4-plan.md)                                                 |
-| 5     | Customer experience                      | not started; **not authorized**. Follows Phase 8a under the S-C amendment (D-044)                                                                                                                                                                                                                                           | —                                                                                                              |
+| 5     | Customer experience                      | **Run 1 (public customer experience foundation) delivered — awaiting owner review** (2026-11-30; D-050; [plan and record](architecture/phase-5-run-1-plan.md)). Run 2 and Run 3 not started and not authorized. Not production-ready                                                                                        | See "Phase 5 Run 1" below                                                                                      |
 | 6     | Owner workspace                          | not started                                                                                                                                                                                                                                                                                                                 | —                                                                                                              |
 | 7     | QR & promotions                          | not started                                                                                                                                                                                                                                                                                                                 | —                                                                                                              |
 | 8     | Publishing & analytics                   | split by D-044: **8a publishing core COMPLETE — verified with documented open gaps** (2026-11-30; 8a.1 – 8a.3, 8a.2.4 checkpoint; D-045 – D-048; [verification report](audit/phase-8a-verification-report.md)); not production-ready; independent review (PP-10) pending. **8b analytics** keeps this position, not started | [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md)                   |
@@ -988,7 +988,7 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
 | 8a.2.4    | Internal adversarial verification of 8a.2 (checkpoint)                                                                     | this change                                              | passed (no critical/high/medium) |
 | 8a.3      | Owner publication routes and public menu (D-048)                                                                           | `2128589` (CI #57 failed, test-only), `d604a32` (CI #58) | accepted (Phase 8a complete)     |
 | Post-8a   | Review follow-up (D-049: D-048 approved, `mediaRef` excluded, G-416 closed, R-1 fixed, R-2 measured, G-414/G-412 accepted) | this change (CI reported at the gate)                    | done; awaiting review            |
-| Phase 5   | Customer experience                                                                                                        | —                                                        | **not authorized**               |
+| Phase 5   | Customer experience                                                                                                        | Run 1: see "Phase 5 Run 1" below                         | **not authorized**               |
 
 **Post-8a review follow-up verification** (this session; details:
 [verification report §7](audit/phase-8a-verification-report.md); decisions: D-049):
@@ -1138,3 +1138,48 @@ contract: [menu-owner-api.md](architecture/menu-owner-api.md)):
   reconciled into its sub-decisions (D-045).
 - **Not production-ready.**
 - **Not authorized:** 8a.2, Phase 5, merge, deployment, release and provisioning.
+
+## Phase 5 Run 1 — Public customer experience foundation (2026-11-30)
+
+Authorization and implementation choices: [D-050](DECISIONS.md#d-050) (choices proposed, for the
+owner's review). Plan, scope line, states and test plan:
+[`architecture/phase-5-run-1-plan.md`](architecture/phase-5-run-1-plan.md).
+
+- **Baseline:** `93df732` (= origin), CI #60 success on that SHA; PDFs verified; G-401 open.
+- **What changed:** web only, plus tests and test fixtures. No API, contract, schema, migration,
+  privilege, RLS, rate-limit, cache, compression or timeout change. No new dependency.
+
+| Requirement                                                         | Code paths                                                                                   | Tests                                                                                  | Status                |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------- |
+| Published menu fetched by the resolved canonical slug only          | `apps/web/src/public/menu-client.ts`, `public/server.ts`, `app/[tenant]/menu/page.tsx`       | `menu-client.test.ts`; DB `public-experience.db.test.ts`; e2e `public-menu.spec.ts`    | implemented; verified |
+| Strict public contract on the web; fail closed (G-401, D-048)       | `menu-client.ts` (`publicMenuSchema`)                                                        | `menu-client.test.ts` (allergen, `mediaRef`, ids, sequence, fingerprint); e2e raw HTML | implemented; verified |
+| Web-side field allowlist; source locale only (R1-C1, R1-C2)         | `customer/menu-view.ts`                                                                      | `menu-view.test.ts`; e2e field boundary                                                | implemented; verified |
+| Menu rendering: landmarks, headings, `lang`, words not colour       | `customer/published-menu.tsx`                                                                | `menu-view.test.ts` (server rendering); e2e axe (en, hu), keyboard, responsive         | implemented; verified |
+| Exact minor-unit prices (R1-C5)                                     | `i18n/format.ts` (`formatMinorPrice`)                                                        | `format.test.ts`, `menu-view.test.ts`                                                  | implemented; verified |
+| States: not published, empty publication, error inside the shell    | `menu/page.tsx`, `menu/error.tsx`, `customer/error-state.tsx`; strings in `i18n/messages.ts` | e2e `public-menu.spec.ts`; DB suite                                                    | implemented; verified |
+| Retry really re-asks the server (F-R1-01)                           | `app/error.tsx`, `menu/error.tsx` (`retry`)                                                  | e2e (one request per press; none automatic)                                            | fixed; verified       |
+| Isolation, unknown, suspended, retired, integrity (API, both calls) | existing 8a.3 API (unchanged)                                                                | DB `public-experience.db.test.ts` (13)                                                 | verified              |
+| Real published fixtures for e2e                                     | `apps/api/test/db/e2e-seed.ts`, `provision-cli.ts`; `tests/e2e/publish.setup.ts` (owner API) | e2e `seed` project                                                                     | implemented           |
+
+**Run 1 verification** (this session, final tree):
+
+| Gate                | Result                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check` | pass                                                                                                                          |
+| `pnpm lint`         | pass (zero warnings)                                                                                                          |
+| `pnpm typecheck`    | pass                                                                                                                          |
+| `pnpm test`         | 761 passed (82 + 279 + 304 + 96; web +50)                                                                                     |
+| `pnpm test:db`      | 611 passed (was 598; +13 Run 1 public experience)                                                                             |
+| `pnpm arch`         | 0 violations                                                                                                                  |
+| `pnpm build`        | pass                                                                                                                          |
+| `pnpm test:e2e`     | 304 passed (was 216; +1 seed, +69 Run 1 menu tests, +18 axe on 3 new pages × 2 locales, over 3 projects)                      |
+| Mutation checks     | web unit 20 of 21 caught (1 equivalent: float division of minor units, checked over the whole price range); page-level 6 of 6 |
+| Manual              | keyboard walk and screenshots at 320, 390, 768 and 1280 px inspected (one alignment defect found and fixed)                   |
+| Specification PDFs  | unchanged                                                                                                                     |
+
+- **Gaps:** new G-419 (two calls per menu view against the unchanged budget), G-420 (Home intro
+  copy, Run 2), G-421 (contract fields not rendered until Run 2). G-404 and G-415 notes updated.
+- **Open:** G-401 (no allergen or dietary display), G-402, G-404, G-406, G-411, G-415, G-418,
+  G-50 – G-57, PP-01 – PP-11 (PP-10 is not an independent review). G-414 accepted residual and
+  G-412 accepted trade-off unchanged.
+- **Not production-ready.** Run 2 and Run 3 not started.

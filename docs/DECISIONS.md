@@ -1903,3 +1903,38 @@ accepted.
 | G-412   | The limits (5,000 items, 4 MiB, 200 findings) and their interaction are **accepted** as a design trade-off, not a defect                                                                     | No change                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The specification PDFs are not modified.
+
+## D-050
+
+**Title:** Phase 5 Run 1 (Public customer experience foundation): authorization and
+implementation record.
+**Status:** authorization **approved** (owner), 2026-11-30. The implementation choices below are
+**proposed**, for the owner's review at the Run 1 boundary.
+**Authority:** the owner's "Master Execution Authorization — Phase 5 Run 1" message (2026-11-30)
+and the two documents it attached (the Run 1 master prompt and the Run 1 engineering
+specification). They supplement Documents 01 – 05 and never override them. Phase 5 follows
+Phase 8a under the S-C amendment ([D-044](#d-044)).
+
+**Authorized:** Run 1 only: the anonymous public restaurant route on the existing tenant slug,
+integration of the Phase 8a public menu, the customer page shell, responsive structure,
+accessibility foundation, public states and tests.
+
+**Not authorized:** Run 2 (the full menu experience: item detail, category navigation, search,
+filters, content language choice, recommendations), Run 3 (hardening), allergen or dietary
+display while G-401 is open, preview, unpublish, rollback, deployment, provisioning, merge,
+release and public rollout. No schema, privilege, RLS, rate-limit, cache, compression or timeout
+change.
+
+**Record:** [`architecture/phase-5-run-1-plan.md`](architecture/phase-5-run-1-plan.md).
+
+| ID      | Item                                                                                                                                                                                                                                                                       | Status   |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| R1-C1   | The Menu tab shows menus, categories, second-level categories and, per item, its name, price as published and an "unavailable" status. Descriptions, alt text, flags and modifier groups are not shown (Run 2), although the public contract carries them                  | proposed |
+| R1-C2   | Tenant text is shown in the published **source locale** only, marked with its `lang`; interface strings follow the visitor's locale. No content fallback is introduced (G-415 unchanged)                                                                                   | proposed |
+| R1-C3   | Draft-state texts are shown as published (P-5), without a label                                                                                                                                                                                                            | proposed |
+| R1-C4   | States: not published (the Phase 3 "on its way" state); a publication without items (a new neutral state); any API failure, reply outside the strict contract or stored-data integrity failure (the generic error state inside the venue shell, HTTP 500, nothing partial) | proposed |
+| R1-C5   | Prices are formatted from integer minor units with the contract's currency exponent, through an exact decimal string, in the interface locale                                                                                                                              | proposed |
+| R1-C6   | A Menu page view makes two public API calls (tenant, then menu); both count against the visitor's unchanged `public-tenant` budget (G-419)                                                                                                                                 | proposed |
+| F-R1-01 | Finding: the Phase 3 error page's "Try again" called the error boundary's `reset`, which re-renders the failed server payload without asking the server again. Fixed: it now uses the boundary's `retry` (refresh, then re-render). Tested in e2e; mutants caught          | fixed    |
+
+The specification PDFs are not modified.
