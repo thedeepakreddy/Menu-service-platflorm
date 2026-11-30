@@ -303,3 +303,61 @@ export const publicationSnapshotSchema = z
   })
   .strict();
 export type PublicationSnapshot = z.infer<typeof publicationSnapshotSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Phase 8a.3 — owner history page and public delivery (P-2, P-13 – P-15; G-401; D-048)
+// ---------------------------------------------------------------------------------------------
+
+/** Owner history page size (D-048): newest first, at most this many per page. */
+export const PUBLICATION_HISTORY_PAGE = 50;
+
+/** Owner history (P-2, read only): newest first; `nextBefore` continues with older ones. */
+export const publicationHistorySchema = z
+  .object({
+    publications: z.array(publicationSummarySchema).max(PUBLICATION_HISTORY_PAGE),
+    nextBefore: z.int().min(1).nullable(),
+  })
+  .strict();
+export type PublicationHistory = z.infer<typeof publicationHistorySchema>;
+
+/** `?before=<sequence>` on the history route: an optional positive sequence number. */
+export const publicationHistoryQuerySchema = z
+  .object({
+    before: z
+      .string()
+      .regex(/^[1-9]\d{0,9}$/)
+      .optional(),
+  })
+  .strict();
+
+/**
+ * The public menu (P-13): the active publication's snapshot WITHOUT allergen facts. G-401 (legal
+ * review of the allergen taxonomy and wording) is open, so customer-facing allergen display is
+ * not allowed: this schema has no place for allergen facts at all, and is strict at every
+ * level, so a response carrying them cannot validate. Showing them later needs the G-401
+ * decision and a new contract version. No record id, tenant id, account id, sequence or
+ * fingerprint appears.
+ */
+const publicItemSchema = snapshotItemSchema.omit({ allergens: true }).strict();
+const publicSubcategorySchema = z
+  .object({ texts: z.array(snapshotNameTextSchema), items: z.array(publicItemSchema) })
+  .strict();
+const publicCategorySchema = publicSubcategorySchema
+  .extend({ subcategories: z.array(publicSubcategorySchema) })
+  .strict();
+export const publicMenuSchema = z
+  .object({
+    schemaVersion: z.literal(PUBLICATION_SCHEMA_VERSION),
+    currency: currencyCodeSchema,
+    sourceLocale: menuLocaleSchema,
+    menus: z.array(
+      z
+        .object({
+          texts: z.array(snapshotNameTextSchema),
+          categories: z.array(publicCategorySchema),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type PublicMenu = z.infer<typeof publicMenuSchema>;

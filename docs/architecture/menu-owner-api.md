@@ -201,12 +201,37 @@ constraint name, value or stack trace is ever returned.
 
 ## 8. Deliberately not offered
 
-| Not offered                                                 | Reason                                                                                                                                                          |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PATCH menus/:id`                                           | No editable menu properties beyond texts (owner M4.4 §5)                                                                                                        |
-| `PATCH categories/:id`                                      | The authorization allows it only for existing M4.3 category update capabilities. There are none: no re-parenting (excluded), texts have their own route.        |
-| `GET items/:id`                                             | Items are read through the menu tree (owner M4.4 §5)                                                                                                            |
-| `GET items/:id/allergens/history`                           | No history read in M4.3; excluded (owner M4.4 §5)                                                                                                               |
-| Menu reorder (`menusOrder`, M4.3 `reorderMenus`)            | Not in the authorized route set; recorded for the owner's decision (G-411)                                                                                      |
-| Item availability (M4.3 `setItemAvailability`)              | Not in the authorized route set; `PATCH items/:id` takes `updateItemRequestSchema` only (strict, no `availability`). Recorded for the owner's decision (G-411). |
-| Delete of any record; public or customer routes; publishing | Excluded (D-414, D-402, D-422)                                                                                                                                  |
+| Not offered                                                         | Reason                                                                                                                                                          |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH menus/:id`                                                   | No editable menu properties beyond texts (owner M4.4 §5)                                                                                                        |
+| `PATCH categories/:id`                                              | The authorization allows it only for existing M4.3 category update capabilities. There are none: no re-parenting (excluded), texts have their own route.        |
+| `GET items/:id`                                                     | Items are read through the menu tree (owner M4.4 §5)                                                                                                            |
+| `GET items/:id/allergens/history`                                   | No history read in M4.3; excluded (owner M4.4 §5)                                                                                                               |
+| Menu reorder (`menusOrder`, M4.3 `reorderMenus`)                    | Not in the authorized route set; recorded for the owner's decision (G-411)                                                                                      |
+| Item availability (M4.3 `setItemAvailability`)                      | Not in the authorized route set; `PATCH items/:id` takes `updateItemRequestSchema` only (strict, no `availability`). Recorded for the owner's decision (G-411). |
+| Delete of any record; customer routes; preview, unpublish, rollback | Excluded (D-414, D-402, D-422; P-2). Publishing routes are offered since Phase 8a.3 (§9)                                                                        |
+
+## 9. Publication routes (Phase 8a.3 amendment; D-048)
+
+Added under the Phase 8a master authorization (P-2, P-3; OD-4 kept them out of 8a.2). Same
+conventions as §1 – §2: OwnerGuard, the account only from the session, the tenant only from
+`:slug`, and no query string except `before` on the history route.
+
+| #   | Method | Path                     | Body                                      | Success                                                         | Service               |
+| --- | ------ | ------------------------ | ----------------------------------------- | --------------------------------------------------------------- | --------------------- |
+| 34  | `POST` | `publication/validation` | `{}` (`validatePublicationRequestSchema`) | 200 `publicationValidationSchema`                               | `validatePublication` |
+| 35  | `POST` | `publications`           | `publishRequestSchema`                    | 201 new publication, 200 already active (`publishResultSchema`) | `publish`             |
+| 36  | `GET`  | `publications`           | none; optional `?before=<sequence>`       | 200 `publicationHistorySchema` (newest first, pages of 50)      | `publicationHistory`  |
+
+- **Publish refusals:** 409 `CONFLICT` for a stale fingerprint, 422 `UNPROCESSABLE_ENTITY` for a
+  blocked state (OD-3 order), 400 for a malformed body, and 404 for an unknown tenant or a
+  non-member.
+- **Integrity failures:** a provenance or write-count failure is a 500, and nothing is written.
+
+**Public route** (not an owner route; listed for completeness): `GET /public/tenants/:slug/menu`.
+
+- **Response:** 200 `publicMenuSchema`, the active publication without allergen facts (G-401).
+- **Refusals:** the same 404 for a malformed, unknown, suspended, retired or never-published
+  tenant (P-14).
+- **Limits and caching:** the `public-tenant` rate-limit group applies, and the response is
+  `no-store` (P-15).

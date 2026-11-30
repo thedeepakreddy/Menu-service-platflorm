@@ -16,12 +16,18 @@ import {
   UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
-import { menuLocaleSchema, recordIdSchema } from '@platform/contracts';
+import {
+  menuLocaleSchema,
+  publicationHistoryQuerySchema,
+  recordIdSchema,
+  validatePublicationRequestSchema,
+} from '@platform/contracts';
 import type { ErrorCode, MenuLocale } from '@platform/contracts';
 import type { Request, Response } from 'express';
 
 import { OwnerGuard } from '../identity/index.js';
 import { MenuDomainError } from './menu-errors.js';
+import { PublicationRefusedError } from './publication-transaction.js';
 import { MenuService } from './menu.service.js';
 import type {
   CategoryView,
@@ -65,7 +71,8 @@ async function call<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {
-    if (error instanceof MenuDomainError) {
+    // Menu refusals and the two publication refusals (409 stale, 422 blocked; 8a.3).
+    if (error instanceof MenuDomainError || error instanceof PublicationRefusedError) {
       const make = STATUS_BY_CODE[error.code];
       if (make !== undefined) throw make();
     }
@@ -536,5 +543,42 @@ export class MenuOwnerController {
   ) {
     noQuery(req);
     return call(() => this.menus.restoreModifierOption(actor(req, slug), id, body));
+  }
+
+  // --- Publication (Phase 8a.3; P-2, P-3, P-11, P-12; D-048) ---------------------------------
+
+  /** Validates the current state for publication. No side effect; the body must be `{}`. */
+  @Post('publication/validation')
+  @HttpCode(200)
+  validatePublication(@Param('slug') slug: string, @Body() body: unknown, @Req() req: Request) {
+    noQuery(req);
+    if (!validatePublicationRequestSchema.safeParse(body).success) throw new BadRequestException();
+    return call(() => this.menus.validatePublication(actor(req, slug)));
+  }
+
+  /**
+   * Publishes the validated state: 201 with the new publication, 200 when it is already the
+   * active publication (P-12); 409 stale fingerprint, 422 blocked (OD-3 order).
+   */
+  @Post('publications')
+  async publish(
+    @Param('slug') slug: string,
+    @Body() body: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    noQuery(req);
+    const result = await call(() => this.menus.publish(actor(req, slug), body));
+    res.status(result.created ? 201 : 200);
+    return result;
+  }
+
+  /** Read-only history, newest first; `?before=<sequence>` for the next page. */
+  @Get('publications')
+  async history(@Param('slug') slug: string, @Req() req: Request) {
+    const query = publicationHistoryQuerySchema.safeParse(req.query);
+    if (!query.success) throw new BadRequestException();
+    const before = query.data.before === undefined ? undefined : Number(query.data.before);
+    return call(() => this.menus.publicationHistory(actor(req, slug), before));
   }
 }

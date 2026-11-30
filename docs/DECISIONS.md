@@ -1844,3 +1844,43 @@ publication or provenance row remains. No privilege was added.
 and `MenuService.publish`. See
 [`architecture/phase-8a-publication-policy.md`](architecture/phase-8a-publication-policy.md) §11.
 **The specification PDFs are not modified.**
+
+## D-048
+
+**Title:** Phase 8a.3: publication HTTP contract and public delivery.
+**Status:** approved scope (owner master authorization for the remaining Phase 8a, 2026-11-30;
+P-2, P-3, P-13 – P-15, D-044, G-401). The implementation choices below are **proposed**, for
+owner review.
+**Authority:** Doc 04 §15.2 ("public content delivery should use the latest successfully
+published version"), Doc 05 Phase 8, D-044, D-045, D-046 (OD-4), D-047.
+
+**Implemented (approved scope):**
+
+- **Owner routes:**
+  - `POST publication/validation`;
+  - `POST publications` (201 created, 200 for the P-12 no-op, 409 stale, 422 blocked);
+  - `GET publications` (read-only history; P-2).
+  - Contract amendment: `menu-owner-api.md` §9.
+- **Public menu: `GET /public/tenants/:slug/menu`.**
+  - Returns the highest committed publication of an active tenant (P-10).
+  - The same 404 for any failure (P-14).
+  - Existing public rate limit and `no-store` (P-14, P-15).
+  - The restricted runtime role, in one statement that re-checks the tenant is active.
+
+**G-401 gate (implemented as approved, P-6).**
+
+- The public menu is the snapshot WITHOUT allergen facts.
+- The strict `publicMenuSchema` has no place for them, and the projection fails closed.
+- Showing allergen facts to customers needs the G-401 legal decision and a new contract version.
+
+**Implementation choices (proposed):**
+
+- Validation is a `POST` with an empty `{}` body (the 8a.1 request contract).
+- History pages hold 50 summaries, with `?before=<sequence>` and `nextBefore`, so the response
+  stays bounded although all publications are kept (P-18).
+- The public menu carries the snapshot's schema version, currency, source locale, menus and
+  text states. It carries no sequence, fingerprint, publication time or id.
+- No server-side locale fallback (G-415 unchanged): every carried locale is delivered as
+  published.
+
+**The specification PDFs are not modified.**

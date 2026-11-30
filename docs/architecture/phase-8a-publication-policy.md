@@ -429,3 +429,35 @@ Decisions: [D-047](../DECISIONS.md#d-047) (order, Option A), D-046 (OD-1, OD-3).
   publication row by hand without provenance. That residual stays in G-414.
 
 **Contract addition.** The `PublishResult` type, inferred from `publishResultSchema`.
+
+## 12. Independent verification of 8a.2 (8a.2.4)
+
+The report is [`audit/phase-8a-verification-report.md`](../audit/phase-8a-verification-report.md).
+
+- **Findings:** none critical, high or medium.
+- **Low:** the G-414 residual. It is now detectable with an audit query, and the limitation is
+  demonstrated by a test.
+- **Full-size timings:** far within the 10 s statement timeout, as below.
+
+| Case                                            | Snapshot | Validate    | Publish                          |
+| ----------------------------------------------- | -------- | ----------- | -------------------------------- |
+| 5,000 items                                     | 2.48 MB  | about 0.3 s | about 0.2 s                      |
+| 2,250 items × 14 facts (31,500 provenance rows) | 4.06 MB  | about 0.9 s | about 1.9 s                      |
+| Worst case, 5,000 items × 14 facts              | 9.0 MB   | about 1.6 s | refused (blocked) in about 1.7 s |
+
+## 13. Owner routes and public delivery (8a.3)
+
+Decision: [D-048](../DECISIONS.md#d-048). Routes: `menu-owner-api.md` §9.
+
+**Public menu: `MenuService.publicMenu`.**
+
+- Steps:
+  1. the slug is resolved with `resolve_active_tenant` (unknown, suspended and retired give no
+     tenant);
+  2. `withTenant()` as the runtime role runs one statement: the highest-sequence publication,
+     only while the tenant is still active (this closes the window after resolution; tested);
+  3. the stored bytes are parsed with the strict v1 snapshot schema;
+  4. the result is projected without allergen facts (`publication-public.ts`) and validated
+     against `publicMenuSchema`.
+- The draft and older publications are never read. Any unexpected data is a 500, never an
+  unfiltered menu.

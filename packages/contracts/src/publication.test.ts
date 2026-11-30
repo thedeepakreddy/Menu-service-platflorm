@@ -10,7 +10,11 @@ import {
   PUBLICATION_FINDING_LEVELS,
   PUBLICATION_LIMITS,
   PUBLICATION_SCHEMA_VERSION,
+  PUBLICATION_HISTORY_PAGE,
   publicationFindingSchema,
+  publicationHistoryQuerySchema,
+  publicationHistorySchema,
+  publicMenuSchema,
   publicationSnapshotSchema,
   publicationSummarySchema,
   publicationValidationSchema,
@@ -308,5 +312,64 @@ describe('history and publish result (P-2, P-12)', () => {
     expect(ok(publishResultSchema, { ...summary, created: true })).toBe(true);
     expect(ok(publishResultSchema, { ...summary, created: false })).toBe(true);
     expect(ok(publishResultSchema, summary)).toBe(false);
+  });
+});
+
+describe('owner history and public menu contracts (8a.3)', () => {
+  const summary = {
+    sequence: 3,
+    fingerprint: FP,
+    schemaVersion: 1,
+    publishedAt: '2026-11-29T12:00:00.000Z',
+    activeItems: 1,
+    serializedBytes: 100,
+  };
+
+  it('bounds a history page and carries a continuation sequence', () => {
+    expect(PUBLICATION_HISTORY_PAGE).toBe(50);
+    expect(ok(publicationHistorySchema, { publications: [summary], nextBefore: null })).toBe(true);
+    expect(
+      ok(publicationHistorySchema, { publications: Array(50).fill(summary), nextBefore: 1 }),
+    ).toBe(true);
+    expect(
+      ok(publicationHistorySchema, { publications: Array(51).fill(summary), nextBefore: 1 }),
+    ).toBe(false);
+    expect(
+      ok(publicationHistorySchema, {
+        publications: [{ ...summary, snapshot: 'x' }],
+        nextBefore: null,
+      }),
+    ).toBe(false);
+  });
+
+  it('accepts only a positive sequence as the history query', () => {
+    expect(ok(publicationHistoryQuerySchema, {})).toBe(true);
+    expect(ok(publicationHistoryQuerySchema, { before: '12' })).toBe(true);
+    for (const before of ['0', '-1', '1.5', 'x', '01', '12345678901']) {
+      expect(ok(publicationHistoryQuerySchema, { before })).toBe(false);
+    }
+    expect(ok(publicationHistoryQuerySchema, { before: '2', limit: '5' })).toBe(false);
+  });
+
+  it('the public menu has no allergen facts and no internal fields (G-401)', () => {
+    const t = { locale: 'en', state: 'reviewed', name: 'n' };
+    const publicItem = {
+      texts: [{ ...t, shortDescription: null, description: null, altText: null }],
+      price: { presentation: 'fixed', amountMinor: 1 },
+      availability: 'available',
+      mediaRef: null,
+      flags: { featured: false, new: false, seasonal: false },
+      modifierGroups: [],
+    };
+    const menu = (i: object) => ({
+      schemaVersion: 1,
+      currency: 'EUR',
+      sourceLocale: 'en',
+      menus: [{ texts: [t], categories: [{ texts: [t], items: [i], subcategories: [] }] }],
+    });
+    expect(ok(publicMenuSchema, menu(publicItem))).toBe(true);
+    expect(ok(publicMenuSchema, menu({ ...publicItem, allergens: [] }))).toBe(false);
+    expect(ok(publicMenuSchema, { ...menu(publicItem), sequence: 1 })).toBe(false);
+    expect(ok(publicMenuSchema, { ...menu(publicItem), fingerprint: FP })).toBe(false);
   });
 });

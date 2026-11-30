@@ -11,6 +11,7 @@ import {
   createModifierGroupRequestSchema,
   createModifierOptionRequestSchema,
   lifecycleRequestSchema,
+  PUBLICATION_HISTORY_PAGE,
   publishRequestSchema,
   recordIdSchema,
   reorderRequestSchema,
@@ -31,6 +32,8 @@ import type {
   MenuLocale,
   NameText,
   PricePresentation,
+  PublicMenu,
+  PublicationHistory,
   PublishResult,
 } from '@platform/contracts';
 import { sql } from 'kysely';
@@ -48,6 +51,7 @@ import { evaluatePublication } from './publication-policy.js';
 import type { PublicationEvaluation } from './publication-policy.js';
 import { readPublicationState } from './publication-reader.js';
 import type { PublicationState } from './publication-reader.js';
+import { publicMenuFromBytes } from './publication-public.js';
 import { PublicationUnchanged, publishLocked } from './publication-transaction.js';
 
 /**
@@ -1152,6 +1156,67 @@ export class MenuService {
       if (error instanceof PublicationUnchanged) return { ...error.active, created: false };
       throw toMenuError(error);
     }
+  }
+
+  /**
+   * Read-only publication history (P-2; 8a.3, D-048): newest first, one page of at most
+   * PUBLICATION_HISTORY_PAGE summaries, optionally before a sequence. No snapshot bytes, actor
+   * or provenance; same authorization as every menu read.
+   */
+  async publicationHistory(actor: MenuActor, before?: number): Promise<PublicationHistory> {
+    return this.read(actor, async (tx) => {
+      const rows = await tx.rows(sql<{
+        sequence: number;
+        fingerprint: string;
+        schema_version: number;
+        published_at: Date;
+        active_items: number;
+        serialized_bytes: number;
+      }>`
+        SELECT sequence, fingerprint, schema_version, published_at, active_items, serialized_bytes
+        FROM app.menu_publications
+        WHERE ${before === undefined ? sql`true` : sql`sequence < ${before}`}
+        ORDER BY sequence DESC LIMIT ${PUBLICATION_HISTORY_PAGE + 1}
+      `);
+      const page = rows.slice(0, PUBLICATION_HISTORY_PAGE);
+      return {
+        publications: page.map((r) => ({
+          sequence: r.sequence,
+          fingerprint: r.fingerprint,
+          schemaVersion: r.schema_version,
+          publishedAt: r.published_at.toISOString(),
+          activeItems: r.active_items,
+          serializedBytes: r.serialized_bytes,
+        })),
+        nextBefore: rows.length > PUBLICATION_HISTORY_PAGE ? (page.at(-1)?.sequence ?? null) : null,
+      };
+    });
+  }
+
+  /**
+   * Public delivery (P-13 – P-15; 8a.3): the active publication of an active tenant, projected
+   * without allergen facts (G-401). Undefined for an unknown, malformed, suspended, retired or
+   * never-published tenant alike (one 404). No actor; the restricted runtime role reads only
+   * `app.menu_publications` of that tenant, in one statement that also re-checks the tenant is
+   * active. The draft is never read.
+   */
+  async publicMenu(slug: string): Promise<PublicMenu | undefined> {
+    const tenant = await this.tenancy.resolveActiveTenant(slug);
+    if (tenant === undefined) return undefined;
+    const row = await withTenant(
+      this.db,
+      tenant.id,
+      async (trx) =>
+        (
+          await sql<{ snapshot: Buffer }>`
+          SELECT p.snapshot FROM app.menu_publications p
+          WHERE EXISTS (SELECT 1 FROM app.tenants t
+                        WHERE t.id = (SELECT app.current_tenant_id()) AND t.status = 'active')
+          ORDER BY p.sequence DESC LIMIT 1
+        `.execute(trx)
+        ).rows[0],
+    );
+    return row === undefined ? undefined : publicMenuFromBytes(row.snapshot);
   }
 
   async getSettings(actor: MenuActor): Promise<MenuSettingsView | undefined> {
