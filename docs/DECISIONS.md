@@ -67,6 +67,15 @@ until the owner approves it.
 | [D-042](#d-042) | Phase 3 formal acceptance and closure; owner decisions OD-1 and OD-2              | approved (owner)                                        | 2026-11-28 |
 | [D-043](#d-043) | Phase 4 menu-domain decisions D-401 – D-430                                       | approved (owner)                                        | 2026-11-28 |
 | [D-044](#d-044) | Roadmap amendment S-C: Phase 8 split; publishing core (8a) after Phase 4          | approved (owner)                                        | 2026-11-28 |
+| [D-045](#d-045) | Phase 8a publication policy P-1 – P-18; 8a.1 scope                                | approved (owner); choices proposed (G-413)              | 2026-11-29 |
+| [D-046](#d-046) | Phase 8a.2 decisions OD-1 – OD-4; Option B provenance links                       | approved (owner)                                        | 2026-11-29 |
+| [D-047](#d-047) | Phase 8a.2.3 publishing transaction order (Option A)                              | approved (owner)                                        | 2026-11-30 |
+| [D-048](#d-048) | Phase 8a.3 publication HTTP contract and public delivery                          | approved with amendment (D-049)                         | 2026-11-30 |
+| [D-049](#d-049) | Post-8a review: D-048 approved, G-414 and G-412 accepted                          | approved (owner)                                        | 2026-11-30 |
+| [D-050](#d-050) | Phase 5 Run 1 authorization and record                                            | authorization approved; R1-C1 – C6 proposed             | 2026-11-30 |
+| [D-051](#d-051) | Phase 5 Run 2 authorization, D-050 disposition and record                         | authorization approved; R2-1 – R2-7 proposed            | 2026-11-30 |
+| [D-052](#d-052) | Customer UI redesign authorization and design record                              | DR-2 approved; DR-1, DR-3 – DR-8 proposed               | 2026-11-30 |
+| [D-053](#d-053) | Phase 5 Run 3 authorization and hardening record                                  | authorization approved; choices proposed                | 2026-11-30 |
 
 ---
 
@@ -2032,5 +2041,65 @@ Info and public states). Monochrome UI; food photography only through an approve
 | DR-6 | **Section chips** (amends the proposed D-051 R2-4): a sticky chip strip at every width. Categories are chips and a menu's name leads its group; subcategories are headings, and reading one marks its category. The first category is marked before scrolling                                                | proposed             |
 | DR-7 | **State pages:** one typographic pattern, with real links to the venue's other tabs beside it from 1024 px. No illustrations                                                                                                                                                                                 | proposed             |
 | DR-8 | **No imagery** until an approved media capability exists; no placeholders or fake food photographs (G-426)                                                                                                                                                                                                   | proposed             |
+
+The specification PDFs are not modified.
+
+## D-053
+
+**Title:** Phase 5 Run 3 (final hardening and completion): authorization and record.
+**Status:**
+
+- **Approved (owner), 2026-11-30:** the Run 3 authorization, including:
+  - the overall customer-facing redesign direction (monochrome, Inter, food-first, the
+    redesigned navigation and layout);
+  - investigation of G-423 with a measured, frontend-only fix if beneficial and safe;
+  - G-426 as investigation and proposal only.
+- **Proposed**, for the owner's review: the Run 3 choices below.
+
+**Authority:** the owner's "Master Execution Authorization — Phase 5 Run 3" message (2026-11-30)
+and the two documents it attached (master prompt and final hardening and completion
+specification). They supplement Documents 01 – 05 and never override them.
+
+**Not authorized:**
+
+- a later phase;
+- features (ordering, delivery, cart, payment, POS, reservations, accounts, loyalty,
+  personalization, search or filters);
+- allergen or dietary display (G-401);
+- G-426 implementation;
+- API, contract, schema, migration, RLS, privilege, security-policy, rate-limit, cache,
+  compression, timeout, infrastructure or dependency changes;
+- merge, deployment, release, provisioning and production rollout.
+
+**Records:**
+
+- [`architecture/phase-5-run-3-plan.md`](architecture/phase-5-run-3-plan.md) (scope, method,
+  outcome);
+- [`architecture/d-052-decision-review.md`](architecture/d-052-decision-review.md);
+- [`architecture/g-426-media-proposal.md`](architecture/g-426-media-proposal.md);
+- [`audit/phase-5-run-3-verification-report.md`](audit/phase-5-run-3-verification-report.md).
+
+**Planning decisions OD-R3-1 – OD-R3-7** (Run 3 specification §2), as settled by this
+authorization:
+
+| ID      | Item                                | Outcome                                                                                                                                  |
+| ------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| OD-R3-1 | D-050 and D-051 choices             | **Not decided** by the authorization. D-050 R1-C1 – C6 and D-051 R2-1 – R2-7 stay `proposed`; the review's recommendations are unchanged |
+| OD-R3-2 | Phase 5 scope versus Doc 05 (G-425) | **Not decided.** Run 3 claims only "Run 3 complete"; Phase 5 stays open                                                                  |
+| OD-R3-3 | G-419 option                        | Settled by the authorization: investigation and documentation only; no budget, endpoint or rate-limit change                             |
+| OD-R3-4 | G-423 thresholds                    | **Not decided.** The fix was authorized directly; the proposed thresholds are reported as observations only                              |
+| OD-R3-5 | SEO (canonical link and others)     | **Not decided.** Nothing added; `noindex` everywhere, no sitemap, no structured data (tested)                                            |
+| OD-R3-6 | Draft translations                  | Default kept: R1-C3 unchanged                                                                                                            |
+| OD-R3-7 | Narrow-screen parent marking        | Already the behaviour of D-052 DR-6 (a subcategory marks its category); no change. Settled when DR-6 is decided                          |
+
+**Run 3 choices (proposed):**
+
+| ID   | Item                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R3-1 | **G-423 fix:** each menu category (`section.menu-section`) uses CSS `content-visibility: auto` with `contain-intrinsic-size: auto 40rem` and `overflow-clip-margin: 0.5rem`, so off-screen categories are not laid out or painted. Content stays in the DOM, the accessibility tree and find. Per-dish containment was measured and rejected: a section jump landed in the wrong place |
+| R3-2 | **F-R3-1 fix:** the footer's venue name wraps anywhere, so a very long unbreakable name no longer makes the page scroll sideways at 320 px                                                                                                                                                                                                                                             |
+| R3-3 | **Hardening tests and fixtures:** the Run 3 e2e suites (`hardening.spec.ts`, `menu-performance.spec.ts`), the contract-drift test, and two stored e2e fixtures (a 240-item menu and a menu near the content limits). Timings are observations written to a file, never asserted                                                                                                        |
+| R3-4 | **Not implemented, recorded for decision:** the section-jump cost on very large menus comes from the Next.js router's `popstate` handling (about 0.5 s of script at 4× CPU), not from layout. Avoiding it needs a JavaScript change to how section links update history (option P7, G-423), which changes Back-button behaviour                                                        |
+| R3-5 | **F-R3-2 fail-closed amounts:** a price or option difference the currency cannot have (D-407: HUF in whole forints, enforced by database triggers since 0008) is an integrity failure on the customer page, never a rounded display. The publishing path cannot produce one; only stored data changed outside it could                                                                 |
 
 The specification PDFs are not modified.

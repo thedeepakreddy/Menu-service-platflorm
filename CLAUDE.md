@@ -131,6 +131,16 @@ them, the documents in `docs/` win and this file should be corrected.
   `globals.css`, contrast-tested); no hue, no raw colours. Inter is self-hosted from
   `apps/web/src/fonts/` via `next/font/local`; never add a third-party font host (tested).
   No images until an approved media capability exists (G-426): no placeholders.
+- **Run 3 hardening (D-053).**
+  - Each menu category is `section.menu-section`, with CSS `content-visibility` (G-423). Never
+    contain dishes or subcategories (a jump lands wrong), and keep `overflow-clip-margin`
+    beyond the focus ring (tested).
+  - `public/contract-drift.test.ts` pins every `publicMenuSchema` field to a web disposition.
+    A contract change must decide there.
+  - Amounts outside the currency's `minorStep` are an integrity failure, never rounded.
+  - `tests/e2e/menu-performance.spec.ts` writes timings only when `MENU_PAGE_MEASUREMENTS_FILE`
+    is set (Pixel 7 profile; `MENU_PAGE_MEASUREMENT_RUNS`, `MENU_PAGE_VARIANT`). Timings are
+    never asserted.
 
 ## Commands (run from the repository root)
 
