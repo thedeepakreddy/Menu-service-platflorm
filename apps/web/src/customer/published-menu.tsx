@@ -21,8 +21,9 @@ import type {
  * - **Dishes** are rows: name, grey tags, short description, price, and an outlined state when
  *   unavailable. A dish with a full description or options opens a native disclosure ("Details")
  *   showing them; nothing else about a dish is interactive, and options are information only
- *   (no checkbox, no selection, no cart). Closed details are not laid out, which keeps very large
- *   menus responsive (G-423).
+ *   (no checkbox, no selection, no cart). Closed details are not laid out, and each category is
+ *   rendered only near the viewport (`menu-section`, CSS `content-visibility`), which keeps very
+ *   large menus responsive (G-423, Run 3).
  * - Tenant text is rendered as text only (React escapes it), each record with the `lang` of the
  *   text it is shown in; interface strings keep the visitor's locale. A record shown in its
  *   original language because no translation exists is stated, never hidden.
@@ -103,7 +104,7 @@ function Section({ section, level, ...ctx }: Ctx & { section: SectionView; level
     <section
       id={section.id}
       aria-labelledby={`${section.id}-heading`}
-      className={[level === 3 ? 'mt-10' : 'mt-8', 'scroll-mt-24'].join(' ')}
+      className={[level === 3 ? 'menu-section mt-10' : 'mt-8', 'scroll-mt-24'].join(' ')}
     >
       <Heading
         id={`${section.id}-heading`}

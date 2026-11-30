@@ -156,6 +156,17 @@
   }
 
   /* Menu: one dish */
+  /*
+   * G-423 (Phase 5 Run 3, measured): a menu category is laid out and painted only when it is
+   * near the viewport. Its content stays in the DOM, the accessibility tree and find-in-page;
+   * `auto` remembers each section's real size once rendered. The containment would clip focus
+   * rings at the section's edge, so the clip edge is widened beyond the 6 px ring (tested).
+   */
+  .menu-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 40rem;
+    overflow-clip-margin: 0.5rem;
+  }
   .dish {
     @apply border-b border-line;
   }

@@ -58,7 +58,9 @@ export default async function TenantLayout({ children, params }: Props) {
       <div className="flex-1">{children}</div>
       <footer className="border-t border-line">
         <div className="ui-container flex flex-wrap items-center justify-between gap-4 py-8 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-          <p className="font-display text-[1.0625rem] font-bold">{displayName}</p>
+          <p className="min-w-0 font-display text-[1.0625rem] font-bold wrap-anywhere">
+            {displayName}
+          </p>
           <p className="text-[0.8125rem] text-ink-subtle">{messages.platform.name}</p>
         </div>
       </footer>

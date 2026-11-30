@@ -5,7 +5,9 @@
 // This file only seeds what that needs (tenants, owner accounts and live owner sessions) and the
 // two states the supported path cannot produce:
 //   - e2e-paused: a tenant that has a valid publication and is then suspended;
-//   - e2e-large: a large valid snapshot for performance observation (see `largeSnapshot`);
+//   - e2e-large and e2e-medium: large and medium valid snapshots for performance observation
+//     (see `syntheticSnapshot`; Phase 5 Run 2 and Run 3, G-423);
+//   - e2e-extremes: one valid snapshot at the content limits (Phase 5 Run 3, B.10);
 //   - e2e-corrupt: an active tenant whose stored snapshot violates the v1 schema (an extra field)
 //     while keeping a valid size and fingerprint, as a credential-level insertion could.
 // Session tokens are random per run and are never written to the repository: provision-cli
@@ -64,14 +66,16 @@ const PAUSED_SNAPSHOT = JSON.stringify({
 });
 
 /**
- * A large, valid v1 snapshot (Phase 5 Run 2 performance observation only): 4 menus × 10
- * categories × 50 items = 2,000 items, each with a Hungarian translation of every second item, a
- * short description and one modifier group of three options. Built here rather than through the
+ * Large and medium valid v1 snapshots (performance observation only; Phase 5 Run 2 §7, Run 3
+ * §5.2, G-423). Large: 4 menus × 10 categories × 50 items = 2,000 items. Medium: 2 menus × 4
+ * categories × 30 items = 240 items. Every item has a Hungarian translation of every second item,
+ * a short description and one modifier group of three options. Built here rather than through the
  * owner API because 2,000+ owner requests would exceed the owner rate limit, which is not changed
  * for tests. Content is synthetic.
  */
 export const LARGE_ITEMS = 2_000;
-function largeSnapshot(): string {
+export const MEDIUM_ITEMS = 240;
+function syntheticSnapshot(menuCount: number, categoryCount: number, itemCount: number): string {
   const text = (name: string, locale = 'en') => ({ locale, name, state: 'reviewed' });
   const itemText = (name: string, locale: string) => ({
     altText: null,
@@ -81,9 +85,9 @@ function largeSnapshot(): string {
     shortDescription: `${name}: a short synthetic description for measurement`,
     state: 'reviewed',
   });
-  const menus = Array.from({ length: 4 }, (_, m) => ({
-    categories: Array.from({ length: 10 }, (_, c) => ({
-      items: Array.from({ length: 50 }, (_, i) => {
+  const menus = Array.from({ length: menuCount }, (_, m) => ({
+    categories: Array.from({ length: categoryCount }, (_, c) => ({
+      items: Array.from({ length: itemCount }, (_, i) => {
         const n = `Item ${String(m + 1)}.${String(c + 1)}.${String(i + 1)}`;
         return {
           allergens: [],
@@ -113,6 +117,67 @@ function largeSnapshot(): string {
     texts: [text(`Menu ${String(m + 1)}`), text(`Étlap ${String(m + 1)}`, 'hu')],
   }));
   return JSON.stringify({ currency: 'EUR', menus, schemaVersion: 1, sourceLocale: 'en' });
+}
+
+/**
+ * One valid v1 snapshot near the content limits (Phase 5 Run 3, test matrix B.10; MENU_LIMITS):
+ * names of up to 120 characters (one a single unbreakable word), a 500-character short
+ * description, a description of nearly 2,000 characters with line breaks, 30 options in one
+ * group, the largest whole-forint price and price differences both ways (HUF amounts are whole
+ * forints, D-407 `minorStep`), in forints with a Hungarian source. Synthetic.
+ */
+export const EXTREME = {
+  unbreakable: 'Ő'.repeat(120),
+  longName: `${'Hosszú név '.repeat(10)}vég`.slice(0, 120),
+} as const;
+function extremesSnapshot(): string {
+  const text = (name: string, locale = 'hu') => ({ locale, name, state: 'reviewed' });
+  const item = (name: string, amountMinor: number, groups: unknown[]) => ({
+    allergens: [],
+    availability: 'available',
+    flags: { featured: true, new: true, seasonal: true },
+    mediaRef: null,
+    modifierGroups: groups,
+    price: { amountMinor, presentation: 'fixed' },
+    texts: [
+      {
+        altText: null,
+        description: `${'Leírás sor, hosszú szöveggel. '.repeat(16)}\n`.repeat(4).slice(0, 2_000),
+        locale: 'hu',
+        name,
+        shortDescription: 'Rövid leírás '.repeat(40).slice(0, 500),
+        state: 'reviewed',
+      },
+    ],
+  });
+  const thirty = {
+    maxSelect: 30,
+    minSelect: 0,
+    options: Array.from({ length: 30 }, (_, k) => ({
+      availability: k % 7 === 0 ? 'unavailable' : 'available',
+      priceDeltaMinor: k === 0 ? 9_999_900 : k === 1 ? -9_999_900 : k * 100,
+      texts: [text(`Opció ${String(k + 1)} ${'x'.repeat(k === 2 ? 100 : 0)}`)],
+    })),
+    required: false,
+    texts: [text(EXTREME.longName)],
+  };
+  return JSON.stringify({
+    currency: 'HUF',
+    menus: [
+      {
+        categories: [
+          {
+            items: [item(EXTREME.unbreakable, 99_999_900, [thirty]), item(EXTREME.longName, 0, [])],
+            subcategories: [],
+            texts: [text(EXTREME.longName)],
+          },
+        ],
+        texts: [text(EXTREME.longName)],
+      },
+    ],
+    schemaVersion: 1,
+    sourceLocale: 'hu',
+  });
 }
 
 const CORRUPT_SNAPSHOT = JSON.stringify({
@@ -172,7 +237,23 @@ export async function seedPublicMenuFixtures(adminUrl: string): Promise<Record<s
       paused.tenantId,
     ]);
     const large = await ownedTenant(admin, 'e2e-large', 'E2E Large Venue');
-    await storePublication(admin, large.tenantId, large.accountId, largeSnapshot(), LARGE_ITEMS);
+    await storePublication(
+      admin,
+      large.tenantId,
+      large.accountId,
+      syntheticSnapshot(4, 10, 50),
+      LARGE_ITEMS,
+    );
+    const medium = await ownedTenant(admin, 'e2e-medium', 'E2E Medium Venue');
+    await storePublication(
+      admin,
+      medium.tenantId,
+      medium.accountId,
+      syntheticSnapshot(2, 4, 30),
+      MEDIUM_ITEMS,
+    );
+    const extremes = await ownedTenant(admin, 'e2e-extremes', 'E2E Határérték Étterem');
+    await storePublication(admin, extremes.tenantId, extremes.accountId, extremesSnapshot(), 2);
     const corrupt = await ownedTenant(admin, 'e2e-corrupt', 'E2E Corrupt Venue');
     await storePublication(admin, corrupt.tenantId, corrupt.accountId, CORRUPT_SNAPSHOT);
   } finally {

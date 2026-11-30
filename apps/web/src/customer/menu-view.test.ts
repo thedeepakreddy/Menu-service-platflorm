@@ -362,6 +362,14 @@ describe('PublishedMenu rendering', () => {
     expect(html.match(/<a href="#menu-1-category-2"/g)).toHaveLength(1);
   });
 
+  it('marks exactly the categories for deferred rendering (G-423), never menus or subcategories', () => {
+    const html = render(RICH);
+    const contained = [...html.matchAll(/<section id="([^"]+)"[^>]*class="([^"]*)"/g)]
+      .filter(([, , cls]) => (cls ?? '').split(' ').includes('menu-section'))
+      .map(([, id]) => id);
+    expect(contained).toEqual(['menu-1-category-1', 'menu-1-category-2']);
+  });
+
   it('marks each record with the language it is shown in; interface text stays the visitor’s', () => {
     const html = render(RICH, 'hu');
     expect(html).toContain('>Étlap</h1>');
