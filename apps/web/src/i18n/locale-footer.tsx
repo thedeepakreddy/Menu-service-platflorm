@@ -1,7 +1,8 @@
 import { parseWebEnv } from '../env';
 import { LocaleSwitcher } from './locale-switcher';
 
-const switchAvailable = parseWebEnv(process.env).WEB_PUBLIC_ORIGIN !== undefined;
+/** The switch's CSRF check needs a public origin; without it no language control is shown. */
+export const localeSwitchAvailable = parseWebEnv(process.env).WEB_PUBLIC_ORIGIN !== undefined;
 
 /**
  * Page footer with the language choice. Rendered only when the switch can work (a public origin is
@@ -9,7 +10,7 @@ const switchAvailable = parseWebEnv(process.env).WEB_PUBLIC_ORIGIN !== undefined
  * shown that would fail.
  */
 export function LocaleFooter() {
-  if (!switchAvailable) return null;
+  if (!localeSwitchAvailable) return null;
   return (
     <footer className="border-t border-line">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">

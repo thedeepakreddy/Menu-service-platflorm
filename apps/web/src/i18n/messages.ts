@@ -33,6 +33,12 @@ const en = {
   home: {
     intro:
       'The menu, offers and venue details will appear here as soon as the venue publishes them.',
+    /** Home when a menu is published (G-420). */
+    introPublished:
+      'The menu is published here. Offers and venue details will appear as soon as the venue publishes them.',
+    /** Home when the menu state could not be determined: claims neither. */
+    introNeutral: 'Explore the venue’s pages below.',
+    viewMenu: 'View the menu',
     exploreHeading: 'Explore',
     menuHint: 'Dishes and drinks',
     offersHint: 'Current promotions',
@@ -58,6 +64,23 @@ const en = {
     emptyTitle: 'No dishes are listed yet',
     emptyBody:
       'This venue’s published menu doesn’t list any dishes or drinks at the moment. Please ask a member of staff.',
+    /** Controlled merchandising flags (D-411); labels only, never a claim about the dish. */
+    flags: { featured: 'Featured', new: 'New', seasonal: 'Seasonal' },
+    required: 'Required',
+    optional: 'Optional',
+    /** Selection rule, followed by a number or range: "Choose: 2", "Choose: 1–3". */
+    choose: 'Choose:',
+    /** Before a number: "Choose: up to 3". */
+    upTo: 'up to',
+    optionUnavailable: 'unavailable',
+    sectionsLabel: 'Menu sections',
+    languageLabel: 'Menu language',
+    languageChange: 'Change menu language',
+    /** On an item shown in its original language because no translation exists. */
+    inLanguage: { en: 'In English', hu: 'In Hungarian' },
+    partlyUntranslated:
+      'Some parts of this menu haven’t been translated into English. They are shown in their original language and marked.',
+    notInLanguage: 'This menu isn’t available in English. It is shown in its original language.',
   },
   notFound: {
     title: 'This page isn’t available',
@@ -94,6 +117,10 @@ const hu: Messages = {
   home: {
     intro:
       'Az étlap, az ajánlatok és a hely adatai itt jelennek meg, amint a hely közzéteszi őket.',
+    introPublished:
+      'Az étlap már itt olvasható. Az ajánlatok és a hely adatai itt jelennek meg, amint a hely közzéteszi őket.',
+    introNeutral: 'Az alábbi oldalakon fedezheti fel a helyet.',
+    viewMenu: 'Az étlap megtekintése',
     exploreHeading: 'Fedezze fel',
     menuHint: 'Ételek és italok',
     offersHint: 'Aktuális ajánlatok',
@@ -117,6 +144,19 @@ const hu: Messages = {
     emptyTitle: 'Még nincs feltüntetett tétel',
     emptyBody:
       'A hely közzétett étlapján jelenleg nem szerepel étel vagy ital. Kérjük, érdeklődjön a személyzetnél.',
+    flags: { featured: 'Kiemelt', new: 'Új', seasonal: 'Szezonális' },
+    required: 'Kötelező',
+    optional: 'Nem kötelező',
+    choose: 'Válasszon:',
+    upTo: 'legfeljebb',
+    optionUnavailable: 'nem elérhető',
+    sectionsLabel: 'Az étlap részei',
+    languageLabel: 'Az étlap nyelve',
+    languageChange: 'Az étlap nyelvének módosítása',
+    inLanguage: { en: 'Angolul', hu: 'Magyarul' },
+    partlyUntranslated:
+      'Az étlap egyes részei nincsenek lefordítva magyarra. Ezek eredeti nyelvükön, megjelölve láthatók.',
+    notInLanguage: 'Ez az étlap nem érhető el magyarul. Eredeti nyelvén jelenik meg.',
   },
   notFound: {
     title: 'Ez az oldal nem érhető el',

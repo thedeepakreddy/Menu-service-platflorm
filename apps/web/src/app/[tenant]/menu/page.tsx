@@ -6,6 +6,7 @@ import { MenuArt } from '../../../customer/illustrations';
 import { toMenuView } from '../../../customer/menu-view';
 import { PublishedMenu } from '../../../customer/published-menu';
 import { tabHref } from '../../../customer/tabs';
+import { localeSwitchAvailable } from '../../../i18n/locale-footer';
 import { getRequestLocale } from '../../../i18n/server';
 import { getPublicTenant, getPublishedMenu } from '../../../public/server';
 
@@ -17,12 +18,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Menu tab (Phase 5 Run 1; Doc 03 §7, §20; D-040 O-4; D-048). The tenant is resolved first (as in
- * the layout, one API call per request); only then is its published menu fetched, by the same
- * canonical slug. States:
+ * Menu tab (Phase 5 Runs 1 and 2; Doc 03 §7, §8, §15, §20; D-040 O-4; D-048, D-050, D-051). The
+ * tenant is resolved first (as in the layout, one API call per request); only then is its
+ * published menu fetched, by the same canonical slug. States:
  * - nothing published: the honest "on its way" state (Phase 3);
  * - a publication without any item: a neutral "nothing listed" state;
- * - a publication: the menu as published (source locale, Run 1 fields only);
+ * - a publication: the menu as published, in the visitor's language where the menu has it;
  * - any API or integrity failure throws, so the generic error state is shown, never part of a menu.
  */
 export default async function TenantMenuPage({ params }: Props) {
@@ -49,7 +50,7 @@ export default async function TenantMenuPage({ params }: Props) {
       </main>
     );
   }
-  const view = toMenuView(published.menu);
+  const view = toMenuView(published.menu, locale);
   if (view.itemCount === 0) {
     return (
       <main id="main" className="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 md:pt-14">
@@ -63,6 +64,12 @@ export default async function TenantMenuPage({ params }: Props) {
     );
   }
   return (
-    <PublishedMenu view={view} title={messages.nav.menu} messages={messages} locale={locale} />
+    <PublishedMenu
+      view={view}
+      title={messages.nav.menu}
+      messages={messages}
+      locale={locale}
+      languageSwitch={localeSwitchAvailable}
+    />
   );
 }

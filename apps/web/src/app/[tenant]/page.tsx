@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation';
 import { TabIcon } from '../../customer/icons';
 import { PendingIndicator } from '../../customer/pending-indicator';
 import { NAME_SIZE_CLASS, nameSize } from '../../customer/name-size';
+import { homeIntro, homeMenuState } from '../../customer/home-state';
 import { tabHref } from '../../customer/tabs';
 import { getRequestLocale } from '../../i18n/server';
-import { getPublicTenant } from '../../public/server';
+import { getPublicTenant, getPublishedMenu } from '../../public/server';
 
 const SECTIONS = [
   { tab: 'menu', hint: 'menuHint' },
@@ -15,16 +16,19 @@ const SECTIONS = [
 ] as const;
 
 /**
- * Tenant home (Phase 3; D-040 O-4, O-5). The venue's name is the one bold element, set like the
- * sign over the door. Only the provisioned public identity is shown: no owner or unpublished
- * content exists in this phase, and the intro says so plainly.
+ * Tenant home (Phase 3; D-040 O-4, O-5; Phase 5 Run 2, G-420). The venue's name is the one bold
+ * element, set like the sign over the door. The intro states whether a menu is published
+ * (`home-state.ts`); no menu content and nothing unpublished is shown here.
  */
 export default async function TenantHome({ params }: { params: Promise<{ tenant: string }> }) {
   const { tenant } = await params;
   const resolved = await getPublicTenant(tenant);
   if (resolved.kind !== 'found') notFound();
-  const { messages } = await getRequestLocale();
   const { slug, displayName } = resolved.tenant;
+  const [{ messages }, menuState] = await Promise.all([
+    getRequestLocale(),
+    homeMenuState(() => getPublishedMenu(slug)),
+  ]);
   return (
     <main id="main" className="mx-auto max-w-5xl px-4 pt-10 pb-12 sm:px-6 md:pt-16">
       <h1
@@ -33,8 +37,19 @@ export default async function TenantHome({ params }: { params: Promise<{ tenant:
         {displayName}
       </h1>
       <p className="mt-5 max-w-[46ch] text-lg leading-relaxed text-ink-muted">
-        {messages.home.intro}
+        {homeIntro(menuState, messages)}
       </p>
+      {menuState === 'available' ? (
+        <p className="mt-6">
+          <Link
+            href={tabHref(slug, 'menu')}
+            prefetch={false}
+            className="inline-flex min-h-11 items-center rounded-control bg-accent px-5 font-semibold text-on-accent hover:bg-accent-strong"
+          >
+            {messages.home.viewMenu}
+          </Link>
+        </p>
+      ) : null}
 
       <section aria-labelledby="explore-heading" className="mt-10 max-w-2xl md:mt-14">
         <h2 id="explore-heading" className="text-lg font-semibold">

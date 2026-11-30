@@ -75,3 +75,65 @@
     }
   }
 }
+
+/*
+ * Customer menu components (Phase 5 Run 2). The menu repeats these elements once per item and
+ * option, and Next.js sends server-rendered markup twice (HTML and the React payload), so each
+ * repeated element carries ONE class instead of its utility list: a 2,000-item menu's page
+ * shrinks substantially (measured in docs/architecture/phase-5-run-2-plan.md §9). Same tokens,
+ * same appearance.
+ */
+@layer components {
+  .menu-item {
+    @apply py-4;
+  }
+  .menu-item-head {
+    @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1;
+  }
+  .menu-item-name {
+    @apply min-w-0 font-medium wrap-break-word;
+  }
+  .menu-price {
+    @apply text-right text-ink-muted tabular-nums;
+  }
+  .menu-note {
+    @apply mt-1 text-sm text-ink-subtle;
+  }
+  .menu-badges {
+    @apply mt-2 flex flex-wrap gap-1.5;
+  }
+  .menu-flag,
+  .menu-status {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium;
+  }
+  .menu-flag {
+    @apply bg-accent-soft text-accent-ink;
+  }
+  .menu-status {
+    @apply border border-line-strong text-ink-muted;
+  }
+  .menu-lead {
+    @apply mt-2 text-ink-muted wrap-break-word;
+  }
+  .menu-description {
+    @apply mt-2 text-[0.9375rem] leading-relaxed whitespace-pre-line text-ink-subtle wrap-break-word;
+  }
+  .menu-group {
+    @apply mt-3 rounded-control bg-surface-sunken px-4 py-3 text-[0.9375rem];
+  }
+  .menu-group-title {
+    @apply wrap-break-word;
+  }
+  .menu-options {
+    @apply mt-1.5 space-y-1;
+  }
+  .menu-option {
+    @apply flex flex-wrap items-baseline justify-between gap-x-4;
+  }
+  .menu-option-name {
+    @apply min-w-0 wrap-break-word;
+  }
+  .menu-muted {
+    @apply text-ink-muted;
+  }
+}
