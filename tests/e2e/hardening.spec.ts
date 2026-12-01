@@ -88,6 +88,12 @@ test.describe('responsive regression (matrix B.5, B.9; Doc 03 §16)', () => {
     const res = await page.goto('/e2e-extremes/menu');
     expect(res?.status()).toBe(200);
     await openAll(page);
+    // Lift the category containment (G-423) so `innerText` reads every category.
+    await page.evaluate(() => {
+      for (const s of Array.from(document.querySelectorAll<HTMLElement>('main .menu-section'))) {
+        s.style.contentVisibility = 'visible';
+      }
+    });
     await expect(page.locator('main li.mod')).toHaveCount(30);
     // The largest whole-forint price and differences are shown exactly (HUF is whole forints,
     // D-407), in the visitor's interface locale; the menu text stays Hungarian.

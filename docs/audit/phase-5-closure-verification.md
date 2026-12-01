@@ -302,6 +302,21 @@ No change made. A switch to P7a needs a documented owner decision.
   index rows); GAPS (G-423, G-424, G-425); STATUS; CLAUDE.md (D-052 status).
 - **Test:** one e2e test (`public-menu.spec.ts`, "reading a subcategory marks its category chip")
   as OD-R3-7 evidence. A mutant was caught.
+- **Test reader fix (finding F-R3-6, found by CI #66 on `783210d`):**
+  - **Cause:** Run 3's category containment (R3-1) makes `innerText` read an off-screen category as
+    empty. The existing test "renders the published structure…" then failed on desktop in CI,
+    with the "Espresso" row read as `""`. It had passed in CI #65 and locally, so it was
+    timing-dependent.
+  - **Effect:** the same cause could have let three negative isolation checks ("each venue shows
+    only its own menu", "no other venue's text") pass without reading every category.
+  - **Reproduced deterministically:** a short viewport gives `""`; with the containment lifted, the
+    row reads "Espresso €2.50".
+  - **Fix (test-only):** `renderAll` and `mainText` in `public-menu.spec.ts`, and the same step in
+    the content-limits test of `hardening.spec.ts`. They lift `content-visibility` through the CSS
+    object model before reading, so every check reads every category again, as before Run 3.
+  - This restores the tests' strength; the product is unchanged.
+  - **Evidence:** the affected tests ran five times on three profiles (75 passed); full e2e 472
+    passed; CI on the final commit (STATUS).
 - **No change to:** application code, API, contract, schema, migration, RLS, privilege, security
   policy, rate limit, cache, compression, timeout, dependency, infrastructure or the PDFs. No test
   was weakened.

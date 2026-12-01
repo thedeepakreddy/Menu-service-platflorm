@@ -2176,4 +2176,9 @@ specification). They supplement Documents 01 – 05 and never override them.
 | OD-P5C-3 | **SEO** (OD-R3-5; record §11): keep `noindex` everywhere until a production release decision. A canonical link only together with indexing; no sitemap; no structured data while G-401 is open                                                                                                                                                                                                                       |
 | OD-P5C-4 | **Section jump** (P7; record §11): keep the current anchor behaviour. A switch to `replaceState` (P7a) changes Back-button semantics and needs a documented decision                                                                                                                                                                                                                                                 |
 
+**Finding F-R3-6 (test-only fix):** Run 3's category containment (R3-1) makes `innerText` read
+off-screen categories as empty. The e2e text readers now lift the containment before reading
+(record §12), so positive and negative checks read the whole menu again. CSS and product are
+unchanged.
+
 The specification PDFs are not modified. No next phase is started.

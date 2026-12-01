@@ -10,8 +10,26 @@ import { LONG_ITEM_NAME } from './menu-fixture-data.js';
 
 const MENU = '/e2e-menu/menu';
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+/**
+ * Lifts the rendering containment of menu categories (G-423, CSS `content-visibility: auto`) for
+ * the test reader. A category far from the viewport is not rendered, and `innerText` then reads
+ * it as empty, so text checks (positive and negative) would depend on scroll position. A visitor
+ * who scrolls sees every category; so does the reader after this.
+ */
+const renderAll = (page: Page) =>
+  page.evaluate(() => {
+    for (const s of Array.from(document.querySelectorAll<HTMLElement>('main .menu-section'))) {
+      s.style.contentVisibility = 'visible';
+    }
+  });
+/** The rendered text of the page content, every category included. */
+const mainText = async (page: Page) => {
+  await renderAll(page);
+  return page.getByRole('main').innerText();
+};
 /** Every dish row's text, with every "Details" disclosure opened first (redesign, D-052). */
 const rowsOf = async (page: Page) => {
+  await renderAll(page);
   await page.evaluate(() => {
     for (const d of Array.from(document.querySelectorAll('main details'))) {
       (d as HTMLDetailsElement).open = true;
@@ -153,7 +171,7 @@ test.describe('languages (D-051)', () => {
     // The same anonymous, session-only choice applies to the whole venue, and to other venues.
     await page.goto('/e2e-menu-hu/menu');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étlap');
-    expect(await page.getByRole('main').innerText()).not.toMatch(/Tomato|Paradicsomleves|Lunch/);
+    expect(await mainText(page)).not.toMatch(/Tomato|Paradicsomleves|Lunch/);
     await page.goto(MENU);
     await page
       .getByRole('form', { name: 'Az étlap nyelvének módosítása' })
@@ -323,9 +341,9 @@ test.describe('public field boundary (D-048, G-401)', () => {
 test.describe('isolation between tenants', () => {
   test('each venue shows only its own published menu', async ({ page }) => {
     await page.goto(MENU);
-    expect(await page.getByRole('main').innerText()).not.toMatch(/Gulyásleves|Ebéd|Levesek/);
+    expect(await mainText(page)).not.toMatch(/Gulyásleves|Ebéd|Levesek/);
     await page.goto('/e2e-menu-hu/menu');
-    expect(await page.getByRole('main').innerText()).not.toMatch(/Tomato|Lunch|Espresso/);
+    expect(await mainText(page)).not.toMatch(/Tomato|Lunch|Espresso/);
     await expect(page.getByRole('banner').getByRole('link').first()).toHaveText('E2E Csárda');
     await page.goto('/e2e-cafe/menu'); // never published: nothing from another tenant appears
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The menu is on its way');
@@ -366,7 +384,7 @@ test.describe('public states', () => {
       const html = await notFound(page, path);
       // The slug the visitor typed is echoed in the URL; nothing else about the venue is.
       expect(html).not.toMatch(/E2E Paused Venue|Paused soup|Paused menu|suspend/i);
-      pages.push(await page.getByRole('main').innerText());
+      pages.push(await mainText(page));
     }
     expect(new Set(pages).size).toBe(1);
   });
