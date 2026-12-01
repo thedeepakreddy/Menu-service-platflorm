@@ -201,6 +201,35 @@ test.describe('section navigation', () => {
     await expect(coffee).toHaveAttribute('aria-current', 'location');
   });
 
+  test('reading a subcategory marks its category chip (D-052 DR-6, OD-R3-7)', async ({ page }) => {
+    // A short window (the strip stays sticky above 30 rem), so the page can scroll that far.
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 560 });
+    await page.goto(MENU);
+    const nav = page.getByRole('navigation', { name: 'Menu sections' });
+    // Subcategories have no chip of their own.
+    await expect(nav.getByRole('link', { name: 'Pasta' })).toHaveCount(0);
+    // Bring the "Pasta" subcategory (under "Mains") to the top of the reading area.
+    await page.evaluate(() => {
+      const pasta = document.getElementById('menu-1-category-2-1');
+      if (pasta === null) throw new Error('no Pasta section');
+      window.scrollTo(0, pasta.getBoundingClientRect().top + window.scrollY - 40);
+    });
+    // The subcategory really is at the reading line (top 30 % of the window), not at the end.
+    const top = await page.evaluate(
+      () => document.getElementById('menu-1-category-2-1')?.getBoundingClientRect().top ?? -1,
+    );
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThanOrEqual(560 * 0.3);
+    await expect(nav.getByRole('link', { name: 'Mains' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    await expect(nav.getByRole('link', { name: 'Starters' })).not.toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+  });
+
   test('a single-section menu has no section navigation', async ({ page }) => {
     await page.goto('/e2e-menu-hu/menu');
     await expect(page.getByRole('navigation', { name: 'Menu sections' })).toHaveCount(0);

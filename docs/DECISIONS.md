@@ -72,10 +72,11 @@ until the owner approves it.
 | [D-047](#d-047) | Phase 8a.2.3 publishing transaction order (Option A)                              | approved (owner)                                        | 2026-11-30 |
 | [D-048](#d-048) | Phase 8a.3 publication HTTP contract and public delivery                          | approved with amendment (D-049)                         | 2026-11-30 |
 | [D-049](#d-049) | Post-8a review: D-048 approved, G-414 and G-412 accepted                          | approved (owner)                                        | 2026-11-30 |
-| [D-050](#d-050) | Phase 5 Run 1 authorization and record                                            | authorization approved; R1-C1 – C6 proposed             | 2026-11-30 |
-| [D-051](#d-051) | Phase 5 Run 2 authorization, D-050 disposition and record                         | authorization approved; R2-1 – R2-7 proposed            | 2026-11-30 |
-| [D-052](#d-052) | Customer UI redesign authorization and design record                              | DR-2 approved; DR-1, DR-3 – DR-8 proposed               | 2026-11-30 |
+| [D-050](#d-050) | Phase 5 Run 1 authorization and record                                            | authorization approved; R1-C1 – C6 approved (D-054)     | 2026-11-30 |
+| [D-051](#d-051) | Phase 5 Run 2 authorization, D-050 disposition and record                         | authorization approved; R2-1 – R2-7 proposed (D-054)    | 2026-11-30 |
+| [D-052](#d-052) | Customer UI redesign authorization and design record                              | approved (owner): DR-2; DR-1, DR-3 – DR-8 in D-054      | 2026-11-30 |
 | [D-053](#d-053) | Phase 5 Run 3 authorization and hardening record                                  | authorization approved; choices proposed                | 2026-11-30 |
+| [D-054](#d-054) | Phase 5 closure verification: D-052 decisions, D-050/D-051, G-425                 | approved (owner decisions); Phase 5 not closed          | 2026-12-01 |
 
 ---
 
@@ -1918,7 +1919,9 @@ The specification PDFs are not modified.
 **Title:** Phase 5 Run 1 (Public customer experience foundation): authorization and
 implementation record.
 **Status:** authorization **approved** (owner), 2026-11-30. The implementation choices below are
-**proposed**, for the owner's review at the Run 1 boundary.
+**proposed**, for the owner's review at the Run 1 boundary. **Consolidated in [D-054](#d-054)
+(2026-12-01): R1-C1 – R1-C6 approved through the owner's Run 2 specification, with the D-051
+dispositions.** This record is kept as originally written.
 **Authority:** the owner's "Master Execution Authorization — Phase 5 Run 1" message (2026-11-30)
 and the two documents it attached (the Run 1 master prompt and the Run 1 engineering
 specification). They supplement Documents 01 – 05 and never override them. Phase 5 follows
@@ -1953,7 +1956,9 @@ The specification PDFs are not modified.
 **Title:** Phase 5 Run 2 (Complete customer menu experience): authorization, D-050 disposition and
 implementation record.
 **Status:** authorization **approved** (owner), 2026-11-30. The Run 2 choices below are
-**proposed**, for the owner's review at the Run 2 boundary.
+**proposed**, for the owner's review at the Run 2 boundary. **Reconciled in [D-054](#d-054)
+(2026-12-01): no owner approval of R2-1 – R2-7 exists; they stay proposed, except the parts
+superseded by approved D-052 DR-4, DR-5 and DR-6.** This record is kept as originally written.
 **Authority:** the owner's "Master Execution Authorization — Phase 5 Run 2" message
 (2026-11-30) and the two documents it attached (the Run 2 master prompt and detailed
 specification). They supplement Documents 01 – 05 and never override them.
@@ -2006,6 +2011,9 @@ The specification PDFs are not modified.
 - **Approved (owner), 2026-11-30:** the authorization; the use of Inter as the platform
   typeface (owner instruction "Use inter rich fonts", given during the work).
 - **Proposed**, for the owner's review: the design choices below.
+- **Decided (owner), 2026-12-01, in [D-054](#d-054): DR-1 and DR-3 – DR-8 approved** (DR-5 as
+  the item-detail form subject to Document 03; DR-8 as an interim public-product rule only). The
+  table below is kept as originally written.
 
 **Authority:**
 
@@ -2103,3 +2111,69 @@ authorization:
 | R3-5 | **F-R3-2 fail-closed amounts:** a price or option difference the currency cannot have (D-407: HUF in whole forints, enforced by database triggers since 0008) is an integrity failure on the customer page, never a rounded display. The publishing path cannot produce one; only stored data changed outside it could                                                                 |
 
 The specification PDFs are not modified.
+
+## D-054
+
+**Title:** Phase 5 governance consolidation and closure verification: D-052 owner decisions,
+D-050/D-051 reconciliation, G-425 result.
+**Status:** approved (owner), 2026-12-01, for the owner decisions recorded below. **Phase 5 is
+not closed:** the Document 05 criteria are not met (G-425). The recommendations below are
+**proposed**.
+**Authority:** the owner's "Master Execution Authorization — Phase 5 Governance Consolidation
+and Closure" message and its two attached documents (master prompt; detailed verification
+specification). They supplement Documents 01 – 05 and never override them.
+
+**Record:** [`audit/phase-5-closure-verification.md`](audit/phase-5-closure-verification.md).
+
+**D-052 (owner decisions):**
+
+| ID   | Decision                                                                                                                                                                     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DR-1 | **approved:** the "Noir" monochrome preset                                                                                                                                   |
+| DR-2 | **approved** (unchanged): Inter, self-hosted                                                                                                                                 |
+| DR-3 | **approved:** black header, word tabs, language menu; no bottom bar                                                                                                          |
+| DR-4 | **approved:** Home shows published-menu facts. It supersedes R2-5's clause "Home renders no menu content" only; R2-5's three Home states are unchanged (verified, record §2) |
+| DR-5 | **approved as the item-detail form, subject to Document 03:** no image (G-426), no safety facts (G-401), options informational                                               |
+| DR-6 | **approved:** sticky section chips. OD-R3-7 is satisfied by DR-6 (implemented; now tested, record §2)                                                                        |
+| DR-7 | **approved:** typographic state pages                                                                                                                                        |
+| DR-8 | **approved as an interim public-product rule only.** It authorizes no image implementation; G-426 stays proposal-only                                                        |
+
+**D-050:**
+
+- R1-C1 – R1-C6 are recorded as **approved**. The basis is the owner's Run 2 specification, quoted
+  in D-051: "Review D-050 choices as approved/recorded" and "Record D-050 approved choices".
+- The approval carries the D-051 dispositions: R1-C1 superseded; R1-C2 amended by R2-2 and R2-3,
+  which stay proposed; R1-C3 – R1-C6 kept.
+- This settles review finding GF-1.
+
+**D-051:**
+
+- No owner approval exists, so R2-1 – R2-7 stay **proposed**.
+- Superseded parts:
+  - R2-4's layout (DR-6);
+  - R2-5's "no menu content" clause (DR-4);
+  - R2-1's interaction form is governed by DR-5.
+- OD-R3-1 is therefore settled for D-050 and open for D-051.
+
+**G-425 / Document 05:** verified criterion by criterion (record §4).
+
+- Failed or blocked:
+  - search and filters (G-424);
+  - Offers and Info content;
+  - customer actions;
+  - QR context;
+  - item-detail image and safety facts;
+  - manual accessibility (G-427);
+  - approved performance thresholds (G-423).
+- **Phase 5 stays open.**
+
+**Proposed for the owner (not decided):**
+
+| ID       | Item                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OD-P5C-1 | **Phase 5 roadmap amendment** (Document 05 §11, §17). Recommended option A: re-scope Phase 5 to the customer experience on published menu data and move Offers content and QR context to Phase 7, Info content and contact actions to Phase 6, and external reservations to Phase 9; keep search, non-dietary filters and the manual accessibility pass as a final Phase 5 run. Options B and C are in the record §6 |
+| OD-P5C-2 | **G-423 thresholds** (record §8): observation thresholds on the medium (≤ 300 dishes) and large menus, Pixel 7 profile, 4× CPU, median of five runs                                                                                                                                                                                                                                                                  |
+| OD-P5C-3 | **SEO** (OD-R3-5; record §11): keep `noindex` everywhere until a production release decision. A canonical link only together with indexing; no sitemap; no structured data while G-401 is open                                                                                                                                                                                                                       |
+| OD-P5C-4 | **Section jump** (P7; record §11): keep the current anchor behaviour. A switch to `replaceState` (P7a) changes Back-button semantics and needs a documented decision                                                                                                                                                                                                                                                 |
+
+The specification PDFs are not modified. No next phase is started.

@@ -1,5 +1,9 @@
 # D-052 decision review (Phase 5 Run 3, checkpoint B)
 
+> **Outcome (2026-12-01):** the owner approved DR-1 and DR-3 – DR-8 in
+> [D-054](../DECISIONS.md#d-054) (DR-5 as the item-detail form subject to Document 03; DR-8 as an
+> interim rule only). This review is kept as written.
+
 Authority: the owner's "Master Execution Authorization — Phase 5 Run 3" (2026-11-30) and its
 attached specification §8. The owner:
 

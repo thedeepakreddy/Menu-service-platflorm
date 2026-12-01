@@ -127,7 +127,7 @@ them, the documents in `docs/` win and this file should be corrected.
   the page); never mix fields across locales and never translate or generate text. A dish's only
   control is its "Details" disclosure; options are never selectable. The error boundary's
   `retry`, not `reset`, re-asks the server (F-R1-01).
-- **Customer design system (D-052).** Strict monochrome "Noir" tokens (`design/tokens.ts` =
+- **Customer design system (D-052; DR-1 – DR-8 approved by the owner in D-054).** Strict monochrome "Noir" tokens (`design/tokens.ts` =
   `globals.css`, contrast-tested); no hue, no raw colours. Inter is self-hosted from
   `apps/web/src/fonts/` via `next/font/local`; never add a third-party font host (tested).
   No images until an approved media capability exists (G-426): no placeholders.
